@@ -1,0 +1,1 @@
+# ALICE BUDS ProGuard rules
