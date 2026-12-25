@@ -24,6 +24,7 @@ import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
 import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -104,6 +105,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             record.startRecording()
             updateNotification("Готов. Скажи «Алиса» или короткую команду.")
             val buffer = ShortArray(bufferSize)
+            val utteranceAudio = ByteArrayOutputStream()
             while (running && !Thread.currentThread().isInterrupted) {
                 announceHourlyTimeIfNeeded()
                 monitorLongMusicSession()
@@ -116,9 +118,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     bytes[i * 2 + 1] = (value shr 8).toByte()
                 }
                 val rec = recognizer ?: break
+                utteranceAudio.write(bytes)
                 if (rec.acceptWaveForm(bytes, bytes.size)) {
                     val phrase = JSONObject(rec.result).optString("text").lowercase(Locale("ru")).trim()
-                    handleRecognized(phrase)
+                    val phraseAudio = utteranceAudio.toByteArray()
+                    utteranceAudio.reset()
+                    handleRecognized(phrase, phraseAudio)
                 }
                 if (waitingForCommand && SystemClock.elapsedRealtime() > commandDeadline) {
                     waitingForCommand = false
@@ -146,13 +151,29 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     @Synchronized
-    private fun handleRecognized(text: String) {
+    private fun handleRecognized(text: String, utteranceAudio: ByteArray) {
         if (text.isBlank()) return
+        if (LocalVoiceProfile.isEnrolling()) {
+            when (LocalVoiceProfile.addEnrollmentSample(this, utteranceAudio)) {
+                LocalVoiceProfile.EnrollmentResult.COLLECTED -> speak("Образец ${LocalVoiceProfile.enrollmentCount()} из 4 сохранён. Продолжай говорить обычными фразами.")
+                LocalVoiceProfile.EnrollmentResult.COMPLETE -> speak("Голосовой профиль создан и сохранён на телефоне. Теперь я буду пытаться отличать твой голос от чужого.")
+                LocalVoiceProfile.EnrollmentResult.INVALID -> speak("Фраза слишком короткая или тихая. Повтори её чуть длиннее.")
+                else -> Unit
+            }
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         // Wake phrase must be a separate word, never a substring inside another word.
         val wakeMatch = Regex("(^|\\s)алиса($|\\s)").find(text)
+        val wakeCommand = wakeMatch?.let { text.substring(it.range.last + 1).trim() }.orEmpty()
+        val needsIdentityCheck = (wakeMatch != null && wakeCommand.isNotBlank()) || waitingForCommand || text in QUICK_COMMANDS
+        if (needsIdentityCheck && LocalVoiceProfile.hasProfile(this) && !LocalVoiceProfile.isLikelyOwner(this, utteranceAudio)) {
+            waitingForCommand = false
+            speak("Я тебя не узнала. Привет! Я пока не знаю, кто ты.")
+            return
+        }
         if (wakeMatch != null) {
-            val command = text.substring(wakeMatch.range.last + 1).trim()
+            val command = wakeCommand
             waitingForCommand = false
             if (command.isNotBlank()) {
                 executeCommand(command)
@@ -199,6 +220,18 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         lastCommand = command
         lastCommandAt = now
 
+        when {
+            command.contains("настрой мой голос") || command.contains("запомни мой голос") || command.contains("обучи мой голос") -> {
+                LocalVoiceProfile.startEnrollment()
+                speak("Настраиваю распознавание твоего голоса. Произнеси четыре обычные фразы по очереди, не торопясь. Образец останется на телефоне.")
+            }
+            command.contains("удали мой голос") || command.contains("сбрось мой голосовой профиль") -> {
+                LocalVoiceProfile.clear(this)
+                speak("Голосовой профиль удалён. Чтобы настроить его снова, скажи: Алиса, настрой мой голос.")
+            }
+            command.contains("узнаёшь меня") || command.contains("мой голос настроен") -> {
+                speak(if (LocalVoiceProfile.hasProfile(this)) "Голосовой профиль сохранён. Я буду сверять с ним голос перед выполнением команд." else "Голосовой профиль ещё не настроен. Скажи: Алиса, настрой мой голос.")
+            }
         when {
             command.startsWith("запомни ") || command.startsWith("запомни, ") || command.startsWith("сохрани в памяти ") -> {
                 val note = command.removePrefix("запомни, ").removePrefix("запомни ").removePrefix("сохрани в памяти ").trim()
