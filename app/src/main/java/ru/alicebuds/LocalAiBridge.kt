@@ -18,9 +18,9 @@ object LocalAiBridge {
     fun modelFile(context: Context): File = File(context.filesDir, MODEL_NAME)
     fun isModelReady(context: Context): Boolean = modelFile(context).let { it.exists() && it.length() > MIN_MODEL_SIZE }
 
-    suspend fun downloadModel(context: Context, onProgress: (Int) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun downloadModel(context: Context, onProgress: (Long, Long) -> Unit) = withContext(Dispatchers.IO) {
         val target = modelFile(context)
-        if (isModelReady(context)) { onProgress(100); return@withContext }
+        if (isModelReady(context)) { onProgress(modelFile(context).length(), modelFile(context).length()); return@withContext }
         val temp = File(context.filesDir, "$MODEL_NAME.part")
         val existing = temp.length()
         val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
@@ -47,7 +47,7 @@ object LocalAiBridge {
                 connection.inputStream.use { input ->
                     val buffer = ByteArray(256 * 1024)
                     var downloaded = offset
-                    if (total > 0L) onProgress(((downloaded * 100L) / total).toInt().coerceIn(0, 99))
+                    onProgress(downloaded, total)
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
@@ -64,7 +64,7 @@ object LocalAiBridge {
             if (target.exists() && !target.delete()) error("Не удалось заменить старый файл модели")
             if (!temp.renameTo(target)) error("Не удалось сохранить модель")
             File(context.filesDir, "qwen2.5-0.5b-instruct-q4_k_m.gguf").delete()
-            onProgress(100)
+            onProgress(temp.length(), temp.length())
         } finally {
             // Временный файл намеренно сохраняется при любой ошибке для докачки.
             connection.disconnect()
