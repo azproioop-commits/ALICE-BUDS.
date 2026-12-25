@@ -40,6 +40,20 @@ object PersonalAssistantFeatures {
         return "В моей памяти ${items.length()} записей. Последние: " + recent.joinToString(". ")
     }
 
+    fun forget(context: Context, item: String): String {
+        val wanted = item.trim()
+        if (wanted.isBlank()) return "Скажи, какую запись забыть."
+        val p = prefs(context)
+        val old = try { JSONArray(p.getString(MEMORY_KEY, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val next = JSONArray()
+        var removed = false
+        for (i in 0 until old.length()) {
+            val value = old.optString(i)
+            if (!removed && value.equals(wanted, true)) removed = true else next.put(value)
+        }
+        p.edit().putString(MEMORY_KEY, next.toString()).apply()
+        return if (removed) "Удалила эту запись из локальной памяти." else "Такой записи в памяти не нашла."
+    }
     fun clearMemory(context: Context): String {
         prefs(context).edit().remove(MEMORY_KEY).apply()
         return "Локальная долговременная память очищена."
