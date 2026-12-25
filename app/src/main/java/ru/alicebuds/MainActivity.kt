@@ -246,7 +246,11 @@ class MainActivity : ComponentActivity() {
                         Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 20.dp, top = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("ALICE BUDS", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("ALICE BUDS", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Text("Твой умный помощник", color = Color(0xFFCFC3E8), fontSize = 12.sp)
+                            Text("в наушниках ♡", color = Color(0xFFCFC3E8), fontSize = 11.sp)
+                        }
                         Spacer(Modifier.weight(1f))
                         Surface(
                             modifier = Modifier.size(48.dp).clickable { showCommands = true },
