@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Intent
 import android.media.AudioFormat
 import android.media.AudioRecord
+import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
@@ -29,6 +30,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     @Volatile private var running = false
     @Volatile private var waitingForCommand = false
     @Volatile private var commandDeadline = 0L
+    @Volatile private var lastCommand = ""
+    @Volatile private var lastCommandAt = 0L
     private var worker: Thread? = null
     private var audioRecord: AudioRecord? = null
     private var model: Model? = null
@@ -45,17 +48,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
+        if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
         if (!running) {
             val notification = buildNotification("Загружаю русскую модель распознавания…")
-            if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
-            }
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            else startForeground(NOTIFICATION_ID, notification)
             running = true
             worker = thread(name = "AliceBudsWakeWord") { runAssistant() }
         }
@@ -75,17 +72,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             val minBuffer = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             if (minBuffer <= 0) throw IllegalStateException("Микрофон недоступен")
             val bufferSize = maxOf(minBuffer, 4096)
-            val record = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                sampleRate,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                bufferSize * 2
-            )
+            val record = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufferSize * 2)
             audioRecord = record
             if (record.state != AudioRecord.STATE_INITIALIZED) throw IllegalStateException("Не удалось открыть микрофон")
             record.startRecording()
-            updateNotification("Слушаю слово «Алиса» · распознавание офлайн")
+            updateNotification("Готов. Скажи «Алиса» или короткую команду.")
             val buffer = ShortArray(bufferSize)
             while (running && !Thread.currentThread().isInterrupted) {
                 val count = record.read(buffer, 0, buffer.size)
@@ -98,12 +89,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 }
                 val rec = recognizer ?: break
                 if (rec.acceptWaveForm(bytes, bytes.size)) {
-                    val phrase = JSONObject(rec.result).optString("text").lowercase(Locale("ru"))
+                    val phrase = JSONObject(rec.result).optString("text").lowercase(Locale("ru")).trim()
                     handleRecognized(phrase)
                 }
                 if (waitingForCommand && SystemClock.elapsedRealtime() > commandDeadline) {
                     waitingForCommand = false
-                    updateNotification("Слушаю слово «Алиса» · офлайн")
+                    updateNotification("Готов. Скажи «Алиса».")
                 }
             }
             record.stop()
@@ -125,6 +116,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     @Synchronized
     private fun handleRecognized(text: String) {
         if (text.isBlank()) return
+        val now = SystemClock.elapsedRealtime()
         val wakeAt = text.indexOf("алиса")
         if (wakeAt >= 0) {
             val command = text.substring(wakeAt + "алиса".length).trim()
@@ -133,100 +125,100 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 executeCommand(command)
             } else {
                 waitingForCommand = true
-                commandDeadline = SystemClock.elapsedRealtime() + 9000L
-                speak("Слушаю")
-                updateNotification("Жду команду…")
+                commandDeadline = now + 9000L
+                speak("Да?")
+                updateNotification("Слушаю команду…")
             }
             return
         }
         if (waitingForCommand) {
             waitingForCommand = false
             executeCommand(text)
+            return
         }
+        if (text in QUICK_COMMANDS) executeCommand(text)
     }
 
     private fun executeCommand(raw: String) {
-        val command = raw.lowercase(Locale("ru")).trim()
-        val answer: String
-        val intent: Intent? = when {
-            command.contains("включи музыку") || command == "музыку" || command.contains("запусти музыку") -> {
-                answer = "Включаю музыку"
-                Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://music.yandex.ru/"))
+        val command = raw.lowercase(Locale("ru")).trim().replace(Regex("[.!?,]"), "")
+        val now = SystemClock.elapsedRealtime()
+        if (command == lastCommand && now - lastCommandAt < 2800L) return
+        lastCommand = command
+        lastCommandAt = now
+
+        when {
+            command.contains("включи музыку") || command == "музыку" || command.contains("запусти музыку") || command.contains("включи яндекс музыку") -> {
+                if (launchFirst("ru.yandex.music")) {
+                    thread { Thread.sleep(1100); sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY) }
+                } else speak("Не нашла приложение Яндекс Музыка")
             }
-            command.contains("пауза") || command.contains("останови музыку") -> {
-                answer = "Пауза"
-                sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
-                null
+            command == "пауза" || command == "стоп" || command.contains("останови музыку") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
+            command == "продолжи" || command == "играй" || command.contains("продолжи музыку") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+            command == "дальше" || command.contains("следующий трек") || command.contains("следующую песню") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
+            command == "назад" || command.contains("предыдущий трек") || command.contains("предыдущую песню") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            command == "громче" || command.contains("увеличь громкость") -> adjustVolume(AudioManager.ADJUST_RAISE)
+            command == "тише" || command.contains("уменьши громкость") -> adjustVolume(AudioManager.ADJUST_LOWER)
+            command.contains("включи шумоподавление") || command.contains("выключи шумоподавление") || command.contains("режим прозрачности") -> {
+                if (!launchFirst("com.nothing.smartcenter")) speak("Не нашла Nothing X")
+                else speak("Открыла Nothing X. Переключение режима зависит от поддержки приложения наушников.")
             }
-            command.contains("следующий трек") || command.contains("следующую песню") -> {
-                answer = "Следующий трек"
-                sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
-                null
-            }
-            command.contains("предыдущий трек") || command.contains("предыдущую песню") -> {
-                answer = "Предыдущий трек"
-                sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-                null
-            }
-            command.contains("поставь таймер") || command.contains("таймер") -> {
+            command.contains("поставь таймер") || command.startsWith("таймер") -> {
                 val minutes = Regex("(\\d+)").find(command)?.value?.toIntOrNull() ?: 5
-                answer = "Ставлю таймер на $minutes минут"
-                Intent(android.provider.AlarmClock.ACTION_SET_TIMER).putExtra(android.provider.AlarmClock.EXTRA_LENGTH, minutes * 60).putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+                try { startActivity(Intent(android.provider.AlarmClock.ACTION_SET_TIMER).putExtra(android.provider.AlarmClock.EXTRA_LENGTH, minutes * 60).putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                catch (_: Exception) { speak("Не получилось поставить таймер") }
             }
-            command.contains("будильник") -> {
-                answer = "Открываю будильник"
-                Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
-            }
-            command.contains("настройки") -> {
-                answer = "Открываю настройки"
-                Intent(android.provider.Settings.ACTION_SETTINGS)
-            }
-            command.contains("блютуз") || command.contains("bluetooth") -> {
-                answer = "Открываю Bluetooth"
-                Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
-            }
+            command.contains("будильник") -> openIntent(Intent(android.provider.AlarmClock.ACTION_SET_ALARM), "Не получилось открыть будильник")
+            command.contains("настройки") -> openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Не получилось открыть настройки")
+            command.contains("блютуз") || command.contains("bluetooth") -> openIntent(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS), "Не получилось открыть Bluetooth")
             command.startsWith("найди ") || command.startsWith("поищи ") || command.startsWith("загугли ") -> {
                 val query = command.substringAfter(' ').trim()
-                answer = "Ищу $query"
-                Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", query)
+                try { startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", query).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { speak("Не получилось выполнить поиск") }
             }
-            command.contains("открой youtube") || command.contains("открой ютуб") -> {
-                answer = "Открываю YouTube"
-                launchApp("com.google.android.youtube") ?: Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://m.youtube.com"))
-            }
-            command.contains("открой telegram") || command.contains("открой телеграм") -> {
-                answer = "Открываю Telegram"
-                launchApp("org.telegram.messenger") ?: Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://telegram.org"))
-            }
-            command.contains("открой яндекс") -> {
-                answer = "Открываю Яндекс"
-                launchApp("com.yandex.searchapp") ?: Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://ya.ru"))
-            }
-            command.contains("открой камеру") -> {
-                answer = "Открываю камеру"
-                Intent("android.media.action.IMAGE_CAPTURE")
-            }
-            command.contains("который час") || command.contains("сколько времени") -> {
-                answer = "Сейчас ${java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())}"
-                null
-            }
-            else -> {
-                answer = "Пока не умею выполнять эту команду. Скажи: включи музыку, поставь таймер, открой настройки или найди что-нибудь."
-                null
-            }
+            command.startsWith("открой ") || command.startsWith("запусти ") -> openNamedApp(command.substringAfter(' ').trim())
+            command.contains("открой камеру") || command == "камера" -> openIntent(Intent("android.media.action.IMAGE_CAPTURE"), "Не получилось открыть камеру")
+            command.contains("который час") || command.contains("сколько времени") -> speak("Сейчас ${java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())}")
+            else -> speak("Эту команду пока не поддерживаю")
         }
-        speak(answer)
-        if (intent != null) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            try { startActivity(intent) } catch (_: Exception) { speak("Не получилось открыть это приложение") }
-        }
-        updateNotification("Слушаю слово «Алиса» · офлайн")
+        updateNotification("Готов. Скажи «Алиса».")
     }
 
-    private fun launchApp(packageName: String): Intent? = packageManager.getLaunchIntentForPackage(packageName)
+    private fun openNamedApp(name: String) {
+        val apps = listOf(
+            listOf("телеграм", "telegram") to listOf("org.telegram.messenger"),
+            listOf("ютуб", "youtube") to listOf("com.google.android.youtube"),
+            listOf("яндекс музыка", "музыку") to listOf("ru.yandex.music"),
+            listOf("яндекс") to listOf("com.yandex.searchapp"),
+            listOf("браузер", "хром") to listOf("com.android.chrome"),
+            listOf("камера") to listOf("com.android.camera", "com.google.android.GoogleCamera"),
+            listOf("настройки") to listOf("com.android.settings"),
+            listOf("nothing x", "наушники") to listOf("com.nothing.smartcenter"),
+            listOf("whatsapp", "ватсап") to listOf("com.whatsapp"),
+            listOf("discord", "дискорд") to listOf("com.discord")
+        )
+        val entry = apps.firstOrNull { (aliases, _) -> aliases.any { name.contains(it) } }
+        if (entry == null || !launchFirst(*entry.second.toTypedArray())) speak("Не нашла установленное приложение")
+    }
+
+    private fun launchFirst(vararg packages: String): Boolean {
+        for (pkg in packages) {
+            val launch = packageManager.getLaunchIntentForPackage(pkg) ?: continue
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try { startActivity(launch); return true } catch (_: Exception) {}
+        }
+        return false
+    }
+
+    private fun openIntent(intent: Intent, error: String) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { startActivity(intent) } catch (_: Exception) { speak(error) }
+    }
+
+    private fun adjustVolume(direction: Int) {
+        getSystemService(AudioManager::class.java).adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+    }
 
     private fun sendMediaKey(keyCode: Int) {
-        val audio = getSystemService(android.media.AudioManager::class.java)
+        val audio = getSystemService(AudioManager::class.java)
         audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
         audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
     }
@@ -236,7 +228,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) tts?.language = Locale("ru", "RU")
+        if (status == TextToSpeech.SUCCESS) {
+            tts?.language = Locale("ru", "RU")
+            tts?.setSpeechRate(0.94f)
+            tts?.setPitch(1.02f)
+            val voice = tts?.voices?.filter { it.locale.language == "ru" && !it.isNetworkConnectionRequired }?.maxByOrNull { it.quality }
+            if (voice != null) try { tts?.voice = voice } catch (_: Exception) {}
+        }
     }
 
     private fun downloadAndUnzip(url: String, destination: File) {
@@ -246,9 +244,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         connection.readTimeout = 60000
         connection.connect()
         if (connection.responseCode !in 200..299) throw IllegalStateException("Ошибка загрузки модели: HTTP ${connection.responseCode}")
-        BufferedInputStream(connection.inputStream).use { input ->
-            FileOutputStream(zipFile).use { output -> input.copyTo(output) }
-        }
+        BufferedInputStream(connection.inputStream).use { input -> FileOutputStream(zipFile).use { output -> input.copyTo(output) } }
         connection.disconnect()
         val temp = File(filesDir, "vosk-unpack").apply { deleteRecursively(); mkdirs() }
         ZipInputStream(BufferedInputStream(zipFile.inputStream())).use { zip ->
@@ -256,19 +252,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             while (entry != null) {
                 val out = File(temp, entry.name).canonicalFile
                 if (!out.path.startsWith(temp.canonicalPath + File.separator)) throw SecurityException("Invalid model archive")
-                if (entry.isDirectory) out.mkdirs() else {
-                    out.parentFile?.mkdirs()
-                    FileOutputStream(out).use { zip.copyTo(it) }
-                }
+                if (entry.isDirectory) out.mkdirs() else { out.parentFile?.mkdirs(); FileOutputStream(out).use { zip.copyTo(it) } }
                 zip.closeEntry()
                 entry = zip.nextEntry
             }
         }
         val nested = temp.listFiles()?.firstOrNull { it.isDirectory } ?: temp
-        if (!nested.renameTo(destination)) {
-            destination.deleteRecursively()
-            nested.copyRecursively(destination, overwrite = true)
-        }
+        if (!nested.renameTo(destination)) { destination.deleteRecursively(); nested.copyRecursively(destination, overwrite = true) }
         temp.deleteRecursively()
         zipFile.delete()
         if (!File(destination, "am").exists()) throw IllegalStateException("В архиве не найдена модель распознавания")
@@ -285,13 +275,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         val stopIntent = PendingIntent.getService(this, 2, Intent(this, WakeWordService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val openIntent = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
-        return builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("ALICE BUDS активен")
-            .setContentText(message)
-            .setContentIntent(openIntent)
-            .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Выключить", stopIntent).build())
-            .build()
+        return builder.setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("ALICE BUDS активен")
+            .setContentText(message).setContentIntent(openIntent).setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "Выключить", stopIntent).build()).build()
     }
 
     private fun updateNotification(message: String) {
@@ -314,5 +300,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         private const val CHANNEL_ID = "alice_buds_voice"
         private const val NOTIFICATION_ID = 412
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip"
+        private val QUICK_COMMANDS = setOf("стоп", "пауза", "продолжи", "дальше", "назад", "громче", "тише")
     }
 }
