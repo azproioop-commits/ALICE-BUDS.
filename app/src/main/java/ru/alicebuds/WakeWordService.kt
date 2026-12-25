@@ -139,7 +139,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         if (text.isBlank()) return
         val now = SystemClock.elapsedRealtime()
         // Wake phrase must be a separate word, never a substring inside another word.
-        val wakeMatch = Regex("(^|\\\\s)алиса($|\\\\s)").find(text)
+        val wakeMatch = Regex("(^|\\s)алиса($|\\s)").find(text)
         if (wakeMatch != null) {
             val command = text.substring(wakeMatch.range.last + 1).trim()
             waitingForCommand = false
