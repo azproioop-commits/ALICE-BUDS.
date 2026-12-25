@@ -155,15 +155,18 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             }
             command.contains("пауза") || command.contains("останови музыку") -> {
                 answer = "Пауза"
-                mediaIntent(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
+                sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
+                null
             }
             command.contains("следующий трек") || command.contains("следующую песню") -> {
                 answer = "Следующий трек"
-                mediaIntent(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
+                sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
+                null
             }
             command.contains("предыдущий трек") || command.contains("предыдущую песню") -> {
                 answer = "Предыдущий трек"
-                mediaIntent(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                null
             }
             command.contains("поставь таймер") || command.contains("таймер") -> {
                 val minutes = Regex("(\\d+)").find(command)?.value?.toIntOrNull() ?: 5
@@ -222,13 +225,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     private fun launchApp(packageName: String): Intent? = packageManager.getLaunchIntentForPackage(packageName)
 
-    private fun mediaIntent(keyCode: Int): Intent {
-        val down = android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode)
-        val up = android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode)
-        return Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(packageName).putExtra(Intent.EXTRA_KEY_EVENT, down).also {
-            sendBroadcast(it)
-            sendBroadcast(Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(packageName).putExtra(Intent.EXTRA_KEY_EVENT, up))
-        }
+    private fun sendMediaKey(keyCode: Int) {
+        val audio = getSystemService(android.media.AudioManager::class.java)
+        audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
+        audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
     }
 
     private fun speak(text: String) {
