@@ -36,6 +36,9 @@ import kotlin.concurrent.thread
 
 class WakeWordService : Service(), TextToSpeech.OnInitListener {
     @Volatile private var running = false
+    @Volatile private var ttsReady = false
+    private val speechLock = Any()
+    private var pendingSpeech: String? = null
     @Volatile private var waitingForCommand = false
     @Volatile private var commandDeadline = 0L
     @Volatile private var lastCommand = ""
@@ -1008,7 +1011,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun speak(text: String) {
-        val engine = tts ?: return
+        val engine = tts
+        if (engine == null || !ttsReady) {
+            synchronized(speechLock) { pendingSpeech = text }
+            updateNotification("Распознано. Подготавливаю голосовой ответ…")
+            return
+        }
         val utteranceId = "alice-${SystemClock.elapsedRealtime()}"
         try {
             // Ask Android to duck music from other apps while the assistant speaks.
@@ -1052,7 +1060,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val engine = tts
-            engine?.language = Locale("ru", "RU")
+            val languageStatus = engine?.setLanguage(Locale("ru", "RU")) ?: TextToSpeech.LANG_MISSING_DATA
+            if (engine == null || languageStatus == TextToSpeech.LANG_MISSING_DATA || languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
+                ttsReady = false
+                updateNotification("Голосовой движок не поддерживает русский язык")
+                return
+            }
+            ttsReady = true
             // Prefer an installed Russian voice explicitly marked as female.
             // If the TTS engine does not expose gender metadata, use a slightly
             // brighter pitch and measured pace as a safe fallback.
@@ -1072,6 +1086,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 override fun onError(utteranceId: String?) { releaseSpeechAudioFocus(utteranceId) }
                 override fun onStop(utteranceId: String?, interrupted: Boolean) { releaseSpeechAudioFocus(utteranceId) }
             })
+            val queued = synchronized(speechLock) { pendingSpeech.also { pendingSpeech = null } }
+            updateNotification("Голосовой ответ готов")
+            if (!queued.isNullOrBlank()) speak(queued)
+        } else {
+            ttsReady = false
+            updateNotification("Не удалось запустить голосовой движок Android")
         }
     }
 
