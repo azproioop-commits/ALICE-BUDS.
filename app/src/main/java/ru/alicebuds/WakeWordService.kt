@@ -238,7 +238,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             command.startsWith("открой ") || command.startsWith("запусти ") ||
                 command.startsWith("перейди в ") || command.startsWith("вруби приложение ") ||
                 command.startsWith("зайди в ") -> openNamedApp(command.substringAfter(' ').trim()
-                    .removePrefix("приложение ").removePrefix("мне ").trim())
+                    .removePrefix("приложение ").removePrefix("мне ").removePrefix("в ").trim())
             command.contains("открой камеру") || command == "камера" -> openIntent(Intent("android.media.action.IMAGE_CAPTURE"), "Не получилось открыть камеру")
             command.contains("который час") || command.contains("сколько времени") || command.contains("текущее время") || command == "время" -> speak("Сейчас ${java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())}")
             command.contains("какая дата") || command.contains("какое сегодня число") || command.contains("сегодняшняя дата") || command == "дата" -> speak(java.text.SimpleDateFormat("d MMMM yyyy года", Locale("ru", "RU")).format(java.util.Date()))
