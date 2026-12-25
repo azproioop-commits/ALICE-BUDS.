@@ -15,6 +15,7 @@ import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import org.json.JSONObject
 import org.vosk.Model
@@ -41,6 +42,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var model: Model? = null
     private var recognizer: Recognizer? = null
     private var tts: TextToSpeech? = null
+    private var cpuWakeLock: PowerManager.WakeLock? = null
     private val sampleRate = 16000
 
     override fun onCreate() {
@@ -54,6 +56,15 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
         if (!running) {
+            // Keep the CPU awake while the screen is off so AudioRecord can continue
+            // receiving microphone buffers when the phone is locked or in a pocket.
+            try {
+                val power = getSystemService(PowerManager::class.java)
+                cpuWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ALICE_BUDS:WakeWord").apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            } catch (_: Exception) {}
             val notification = buildNotification("Загружаю русскую модель распознавания…")
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             else startForeground(NOTIFICATION_ID, notification)
@@ -467,6 +478,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         try { recognizer?.close() } catch (_: Exception) {}
         try { model?.close() } catch (_: Exception) {}
         tts?.shutdown()
+        try { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() } catch (_: Exception) {}
+        cpuWakeLock = null
         super.onDestroy()
     }
 
