@@ -181,6 +181,31 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             command.contains("будильник") -> openIntent(Intent(android.provider.AlarmClock.ACTION_SET_ALARM), "Не получилось открыть будильник")
             command.contains("настройки") -> openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Не получилось открыть настройки")
             command.contains("блютуз") || command.contains("bluetooth") -> openIntent(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS), "Не получилось открыть Bluetooth")
+            command.startsWith("позвони ") || command.startsWith("набери ") -> {
+                val number = command.substringAfter(' ').replace(Regex("[^+0-9]"), "")
+                if (number.length >= 5) openIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "Не получилось открыть набор номера")
+                else speak("Скажи номер телефона после слова позвони")
+            }
+            command.startsWith("отправь сообщение ") || command.startsWith("напиши смс ") -> {
+                val payload = command.substringAfter("сообщение ").ifBlank { command.substringAfter("смс ") }
+                val number = Regex("\\+?[0-9][0-9() -]{4,}").find(payload)?.value?.replace(Regex("[^+0-9]"), "")
+                val body = if (number != null) payload.replace(Regex("\\+?[0-9][0-9() -]{4,}"), "").trim() else ""
+                if (number != null && body.isNotBlank()) {
+                    val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number")).putExtra("sms_body", body)
+                    openIntent(sms, "Не получилось открыть сообщения")
+                } else speak("Скажи: напиши смс, номер телефона, затем текст сообщения")
+            }
+            command.startsWith("построй маршрут до ") || command.startsWith("как добраться до ") || command.startsWith("навигация до ") -> {
+                val destination = command.substringAfter(" до ").trim()
+                if (destination.isNotBlank()) openIntent(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(destination))), "Не получилось открыть навигацию")
+            }
+            command.startsWith("погода") || command.contains("какая погода") -> {
+                val query = if (command == "погода" || command == "какая погода") "погода сейчас" else command
+                openIntent(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", query), "Не получилось найти погоду")
+            }
+            command.startsWith("ответь ") || command.startsWith("что такое ") || command.startsWith("почему ") || command.startsWith("кто такой ") || command.startsWith("кто такая ") -> {
+                openIntent(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", command), "Не получилось найти ответ")
+            }
             command.startsWith("найди ") || command.startsWith("поищи ") || command.startsWith("загугли ") -> {
                 val query = command.substringAfter(' ').trim()
                 try { startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", query).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { speak("Не получилось выполнить поиск") }
