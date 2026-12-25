@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.net.Uri
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioManager
@@ -23,6 +24,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import java.util.Calendar
 import java.util.zip.ZipInputStream
 import kotlin.concurrent.thread
 
@@ -32,6 +34,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     @Volatile private var commandDeadline = 0L
     @Volatile private var lastCommand = ""
     @Volatile private var lastCommandAt = 0L
+    @Volatile private var lastHourlyAnnouncement = ""
     private var worker: Thread? = null
     private var audioRecord: AudioRecord? = null
     private var model: Model? = null
@@ -79,6 +82,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             updateNotification("Готов. Скажи «Алиса» или короткую команду.")
             val buffer = ShortArray(bufferSize)
             while (running && !Thread.currentThread().isInterrupted) {
+                announceHourlyTimeIfNeeded()
                 val count = record.read(buffer, 0, buffer.size)
                 if (count <= 0) continue
                 val bytes = ByteArray(count * 2)
@@ -147,6 +151,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         lastCommandAt = now
 
         when {
+            command.startsWith("включи песню ") || command.startsWith("включи трек ") ||
+                command.startsWith("найди песню ") || command.startsWith("найди трек ") ||
+                command.startsWith("поставь песню ") || command.startsWith("поставь трек ") ||
+                (command.startsWith("включи ") && command !in setOf("включи музыку", "включи яндекс музыку")) -> {
+                val query = command.replaceFirst(Regex("^(включи|найди|поставь)\\s+(песню|трек)\\s+"), "").removePrefix("включи ").trim()
+                if (query.isNotBlank()) openMusicSearch(query) else speak("Скажи название песни")
+            }
             command.contains("включи музыку") || command == "музыку" || command.contains("запусти музыку") || command.contains("включи яндекс музыку") -> {
                 if (launchFirst("ru.yandex.music")) {
                     thread { Thread.sleep(1100); sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY) }
@@ -180,6 +191,32 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             else -> speak("Эту команду пока не поддерживаю")
         }
         updateNotification("Готов. Скажи «Алиса».")
+    }
+
+    private fun openMusicSearch(query: String) {
+        val url = "https://music.yandex.ru/search?text=" + Uri.encode(query)
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            intent.setPackage("ru.yandex.music")
+            startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                intent.setPackage(null)
+                startActivity(intent)
+            } catch (_: Exception) {
+                speak("Не получилось открыть поиск Яндекс Музыки")
+            }
+        }
+    }
+
+    private fun announceHourlyTimeIfNeeded() {
+        val calendar = Calendar.getInstance()
+        if (calendar.get(Calendar.MINUTE) != 0) return
+        val hourKey = "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.DAY_OF_YEAR)}-${calendar.get(Calendar.HOUR_OF_DAY)}"
+        if (hourKey == lastHourlyAnnouncement) return
+        lastHourlyAnnouncement = hourKey
+        val time = java.text.SimpleDateFormat("H:mm", Locale.getDefault()).format(calendar.time)
+        speak("Сейчас $time")
     }
 
     private fun openNamedApp(name: String) {
