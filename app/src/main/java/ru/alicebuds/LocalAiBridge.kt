@@ -9,9 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object LocalAiBridge {
-    private const val MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
-    private const val MODEL_NAME = "qwen2.5-0.5b-instruct-q4_k_m.gguf"
-    private const val MIN_MODEL_SIZE = 450_000_000L
+    private const val MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+    private const val MODEL_NAME = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
+    private const val MIN_MODEL_SIZE = 1_000_000_000L
     init { System.loadLibrary("alice_llama") }
     external fun generateNative(modelPath: String, prompt: String): String
     private val conversation = mutableListOf<Pair<String, String>>()
@@ -35,6 +35,7 @@ object LocalAiBridge {
         }
         if (target.exists() && !target.delete()) error("Не удалось заменить файл модели")
         if (!temp.renameTo(target)) error("Не удалось подготовить встроенную модель")
+        File(context.filesDir, "qwen2.5-0.5b-instruct-q4_k_m.gguf").delete()
     }
 
     suspend fun downloadModel(context: Context, onProgress: (Int) -> Unit) = withContext(Dispatchers.IO) {
@@ -82,6 +83,7 @@ object LocalAiBridge {
             }
             if (target.exists() && !target.delete()) error("Не удалось заменить старый файл модели")
             if (!temp.renameTo(target)) error("Не удалось сохранить модель")
+            File(context.filesDir, "qwen2.5-0.5b-instruct-q4_k_m.gguf").delete()
             onProgress(100)
         } finally {
             // Временный файл намеренно сохраняется при любой ошибке для докачки.
