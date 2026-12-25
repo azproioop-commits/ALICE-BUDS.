@@ -159,7 +159,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             waitingForCommand = false
             executeCommand(text)
             updateNotification("Готов. Скажи «Алиса».")
+            return
         }
+        // Keep the existing quick media commands available without the wake phrase.
+        if (text in QUICK_COMMANDS) executeCommand(text)
     }
 
     private fun executeCommand(raw: String) {
@@ -794,5 +797,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         private const val CHANNEL_ID = "alice_buds_voice"
         private const val NOTIFICATION_ID = 412
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip"
+        private val QUICK_COMMANDS = setOf("стоп", "пауза", "продолжи", "дальше", "назад", "громче", "тише")
     }
 }
