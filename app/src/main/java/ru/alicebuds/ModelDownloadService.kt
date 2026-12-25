@@ -42,21 +42,30 @@ class ModelDownloadService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        getSharedPreferences(PROGRESS_PREFS, MODE_PRIVATE).edit().putBoolean("active", true).apply()
         acquireCpuWakeLock()
         if (downloadJob?.isActive != true) {
             downloadJob = serviceScope.launch {
                 try {
                     val savedMb = java.io.File(filesDir, "qwen2.5-1.5b-instruct-q4_k_m.gguf.part").length() / 1_000_000L
                     showNotification(if (savedMb > 0) "Продолжаю загрузку · сохранено $savedMb МБ" else "Подготовка загрузки модели…", 0, true)
-                    LocalAiBridge.downloadModel(this@ModelDownloadService) { percent ->
-                        showNotification("Скачивание локального ИИ · $percent%", percent, true)
+                    LocalAiBridge.downloadModel(this@ModelDownloadService) { downloaded, total ->
+                        getSharedPreferences(PROGRESS_PREFS, MODE_PRIVATE).edit()
+                            .putLong("downloaded", downloaded).putLong("total", total).apply()
+                        val percent = if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 100) else 0
+                        val downloadedMb = downloaded / 1_000_000L
+                        val totalText = if (total > 0L) "${total / 1_000_000L} МБ" else "размер неизвестен"
+                        showNotification("Скачано $downloadedMb из $totalText · $percent%", percent, true)
                     }
+                    getSharedPreferences(PROGRESS_PREFS, MODE_PRIVATE).edit().putBoolean("active", false).putLong("downloaded", LocalAiBridge.modelFile(this@ModelDownloadService).length()).putLong("total", LocalAiBridge.modelFile(this@ModelDownloadService).length()).apply()
                     showNotification("Локальный ИИ загружен · можно пользоваться", 100, false)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    showNotification("Загрузка прервалась: ${e.message ?: "ошибка сети"}. Часть сохранена — можно продолжить.", 0, false)
+                    getSharedPreferences(PROGRESS_PREFS, MODE_PRIVATE).edit().putBoolean("active", false).apply()
+                    showNotification("Загрузка прервалась. Скачанная часть сохранена — можно продолжить.", 0, false)
                 } finally {
+                    getSharedPreferences(PROGRESS_PREFS, MODE_PRIVATE).edit().putBoolean("active", false).apply()
                     releaseCpuWakeLock()
                     stopForeground(STOP_FOREGROUND_DETACH)
                     stopSelf(startId)
@@ -102,6 +111,7 @@ class ModelDownloadService : Service() {
     }
     override fun onBind(intent: Intent?): IBinder? = null
     companion object {
+        const val PROGRESS_PREFS = "alice_model_download_progress"
         private const val CHANNEL_ID = "alice_buds_model_download"
         private const val NOTIFICATION_ID = 4202
         const val ACTION_START = "ru.alicebuds.action.DOWNLOAD_MODEL"
