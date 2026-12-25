@@ -42,6 +42,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     @Volatile private var lastHourlyAnnouncement = ""
     private var musicStartedAt = 0L
     private var lastMusicCheckAt = 0L
+    private var lastRecordedTrack = ""
     @Volatile private var waitingForMusicOfferAnswer = false
     @Volatile private var musicOfferDeadline = 0L
     private var worker: Thread? = null
@@ -157,7 +158,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 executeCommand(command)
             } else {
                 waitingForCommand = true
-                commandDeadline = now + 9000L
+                commandDeadline = now + 60000L
                 playWakeTone()
                 updateNotification("Слушаю команду…")
             }
@@ -181,9 +182,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         // A follow-up phrase is accepted only during the short window opened by
         // an explicit "Алиса" wake word. All other conversation is ignored.
         if (waitingForCommand && now <= commandDeadline) {
-            waitingForCommand = false
+            // Keep the conversation open and refresh its 60-second idle timeout.
+            commandDeadline = now + 60000L
             executeCommand(text)
-            updateNotification("Готов. Скажи «Алиса».")
+            updateNotification("Продолжаем разговор…")
             return
         }
         // Keep the existing quick media commands available without the wake phrase.
@@ -198,7 +200,28 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         lastCommandAt = now
 
         when {
-            command == "что ты умеешь" || command == "что ты можешь" ||
+            command == "закончи разговор" || command == "всё спасибо" || command == "хватит разговора" -> {
+                waitingForCommand = false
+                speak("Хорошо. Если понадоблюсь, просто скажи «Алиса».")
+            }
+            command.contains("прочитай уведомления") || command == "есть уведомления" ||
+                command.contains("что пришло") || command.contains("прочти сообщения") -> readNotifications()
+            command.contains("включи чтение уведомлений") || command.contains("разреши читать уведомления") -> {
+                speak("Открою настройки доступа к уведомлениям. Включи ALICE BUDS, если хочешь читать их по голосовой команде.")
+                openIntent(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), "Не получилось открыть настройки уведомлений")
+            }
+            command.contains("состояние наушников") || command.contains("статус наушников") ||
+                command.contains("подключены ли наушники") || command.contains("заряд наушников") -> reportHeadphoneStatus()
+            command.contains("ежедневная сводка") || command.contains("сводка на сегодня") ||
+                command.contains("брифинг") || command.contains("что нового сегодня") -> dailyBriefing()
+            command.contains("мой контекст") || command.contains("что вокруг") ||
+                command.contains("расскажи обстановку") || command.contains("что у меня сейчас") -> answerSmartContext()
+            command.contains("что я чаще всего слушаю") || command.contains("мои музыкальные привычки") ||
+                command.contains("какую музыку я обычно слушаю") -> speak(musicHabitSummary())
+            command.contains("что сейчас играет") || command.contains("какая песня играет") -> {
+                speak(YandexMusicPlayback.currentTrack(this)?.let { "Сейчас играет $it" } ?: "Сейчас не удалось определить текущий трек Яндекс Музыки.")
+            }
+            command.contains("что ты умеешь") || command.contains("что ты можешь") ||
                 command.contains("какие у тебя функции") || command.contains("что умеешь делать") ||
                 command.contains("расскажи о своих возможностях") -> {
                 speak("Я умею управлять музыкой: включать песни и плейлисты, ставить на паузу, переключать треки и менять громкость. Могу управлять шумоподавлением и режимом прозрачности в наушниках. Открываю приложения, называю время, ставлю таймеры и будильники. Могу позвонить контакту, подготовить СМС, узнать погоду, построить маршрут и отвечать на вопросы с помощью встроенного искусственного интеллекта. Просто скажи: Алиса, включи музыку, Алиса, включи шумоподавление или спроси меня о чём-нибудь.")
@@ -363,8 +386,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     val localAnswer = LocalAiBridge.answer(this, question)
                     speak(localAnswer)
                     waitingForCommand = true
-                    commandDeadline = SystemClock.elapsedRealtime() + 18000L
-                    updateNotification("Можешь продолжить разговор — слушаю ещё 18 секунд.")
+                    commandDeadline = SystemClock.elapsedRealtime() + 60000L
+                    updateNotification("Режим разговора активен ещё 60 секунд после последней реплики.")
                     return@thread
                 }
                 val encoded = java.net.URLEncoder.encode(question, "UTF-8")
@@ -379,7 +402,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     val clean = extract.replace(Regex("\\s+"), " ").trim().take(650)
                     speak(if (clean.isNotBlank()) title + ". " + clean else "Нашла статью " + title + ", но краткий ответ недоступен.")
                     waitingForCommand = true
-                    commandDeadline = SystemClock.elapsedRealtime() + 12000L
+                    commandDeadline = SystemClock.elapsedRealtime() + 60000L
                 }
             } catch (_: Exception) {
                 speak("Не получилось получить ответ из интернета. Проверь подключение.")
@@ -566,6 +589,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             return
         }
         if (musicStartedAt == 0L) musicStartedAt = now
+        recordMusicHabit()
 
         val today = java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(java.util.Date())
         val prefs = getSharedPreferences("alice_buds_preferences", MODE_PRIVATE)
@@ -578,6 +602,115 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             waitingForMusicOfferAnswer = true
             musicOfferDeadline = now + 15000L
             speak("Ты уже больше часа слушаешь Яндекс Музыку. Хочешь интересный факт или короткую новость?")
+        }
+    }
+
+    private fun recordMusicHabit() {
+        val track = YandexMusicPlayback.currentTrack(this) ?: return
+        if (track == lastRecordedTrack) return
+        lastRecordedTrack = track
+        val artist = YandexMusicPlayback.currentArtist(this) ?: return
+        val prefs = getSharedPreferences("alice_buds_preferences", MODE_PRIVATE)
+        val counts = try { JSONObject(prefs.getString("music_artist_counts", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        counts.put(artist, counts.optInt(artist, 0) + 1)
+        prefs.edit().putString("music_artist_counts", counts.toString()).putString("music_last_track", track).apply()
+    }
+
+    private fun musicHabitSummary(): String {
+        val prefs = getSharedPreferences("alice_buds_preferences", MODE_PRIVATE)
+        val counts = try { JSONObject(prefs.getString("music_artist_counts", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        var bestArtist = ""
+        var bestCount = 0
+        val keys = counts.keys()
+        while (keys.hasNext()) {
+            val artist = keys.next()
+            val count = counts.optInt(artist, 0)
+            if (count > bestCount) { bestArtist = artist; bestCount = count }
+        }
+        return if (bestArtist.isNotBlank()) {
+            "По истории прослушивания чаще всего встречался исполнитель $bestArtist. Я запоминаю только названия треков и исполнителей локально на телефоне."
+        } else {
+            "Пока мало истории прослушивания. Послушай немного Яндекс Музыку, и я смогу заметить, какие исполнители повторяются чаще."
+        }
+    }
+
+    private fun readNotifications() {
+        if (!YandexMusicNotificationListener.hasAccess(this)) {
+            speak("Чтобы читать уведомления, сначала разреши доступ ALICE BUDS в настройках.")
+            openIntent(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), "Не получилось открыть настройки уведомлений")
+            return
+        }
+        val items = YandexMusicNotificationListener.consumeLatest(this, 4)
+        if (items.isEmpty()) {
+            speak("Новых уведомлений для чтения пока нет.")
+            return
+        }
+        speak("Последние уведомления. " + items.joinToString(". ") { it.take(180) })
+    }
+
+    private fun reportHeadphoneStatus() {
+        val adapter = try { android.bluetooth.BluetoothAdapter.getDefaultAdapter() } catch (_: Exception) { null }
+        val connected = try {
+            adapter != null && (
+                adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) == android.bluetooth.BluetoothProfile.STATE_CONNECTED ||
+                adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET) == android.bluetooth.BluetoothProfile.STATE_CONNECTED
+            )
+        } catch (_: Exception) { false }
+        val battery = YandexMusicNotificationListener.batteryHint()
+        val message = when {
+            connected && battery != null -> "Bluetooth-аудио подключено. Последний известный заряд наушников: $battery. Шумоподавление можно переключать голосом."
+            connected -> "Bluetooth-аудио подключено. Android не передал точный заряд наушников. Шумоподавление и прозрачность можно переключать голосом."
+            else -> "Сейчас не вижу активного Bluetooth-аудиоподключения. Проверь, подключены ли наушники."
+        }
+        speak(message)
+    }
+
+    private fun answerSmartContext() {
+        thread(name = "AliceBudsContext") {
+            val time = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
+            val date = java.text.SimpleDateFormat("d MMMM", Locale("ru", "RU")).format(java.util.Date())
+            val track = YandexMusicPlayback.currentTrack(this)
+            val weather = fetchCurrentWeatherSummary()
+            val music = track?.let { "Сейчас играет $it." } ?: "Сейчас музыка не определяется."
+            speak("Сейчас $time, $date. $weather $music")
+        }
+    }
+
+    private fun dailyBriefing() {
+        thread(name = "AliceBudsDailyBriefing") {
+            updateNotification("Готовлю короткую сводку…")
+            val time = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
+            val date = java.text.SimpleDateFormat("EEEE, d MMMM", Locale("ru", "RU")).format(java.util.Date())
+            val weather = fetchCurrentWeatherSummary()
+            val news = loadShortNewsOrFact()
+            speak("Твоя сводка. Сегодня $date, сейчас $time. $weather $news")
+            updateNotification("Готов. Скажи «Алиса».")
+        }
+    }
+
+    private fun fetchCurrentWeatherSummary(): String {
+        return try {
+            val hasFine = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val hasCoarse = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!hasFine && !hasCoarse) return "Погоду по местоположению можно добавить, если разрешишь геолокацию."
+            val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+            val location = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+                .asSequence().filter { try { manager.isProviderEnabled(it) } catch (_: Exception) { false } }
+                .mapNotNull { provider -> try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null } }
+                .maxByOrNull { it.time } ?: return "Не удалось определить текущее местоположение для погоды."
+            val data = readJson(URL("https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current=temperature_2m,apparent_temperature,weather_code&timezone=auto"))
+            val current = data.getJSONObject("current")
+            val temp = current.optDouble("temperature_2m").toInt()
+            val feels = current.optDouble("apparent_temperature").toInt()
+            val sky = when (current.optInt("weather_code")) {
+                0 -> "ясно"; 1, 2 -> "малооблачно"; 3 -> "пасмурно"
+                45, 48 -> "туман"; in 51..67, in 80..82 -> "дождь"
+                in 71..77, in 85..86 -> "снег"; in 95..99 -> "гроза"
+                else -> "переменная погода"
+            }
+            "По текущему местоположению: $sky, $temp градусов, ощущается как $feels."
+        } catch (_: Exception) {
+            "Не получилось получить погоду. Проверь подключение к интернету."
         }
     }
 
