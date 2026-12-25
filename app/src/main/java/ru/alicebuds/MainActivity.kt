@@ -203,6 +203,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Color(0xFF090713), surface = Color(0xFF211A35))) {
                 var showCommands by remember { mutableStateOf(false) }
                 var selectedTab by remember { mutableStateOf("Главная") }
+                var featurePage by remember { mutableStateOf<String?>(null) }
                 var modelDownloadActive by remember { mutableStateOf(false) }
                 var modelDownloaded by remember { mutableLongStateOf(0L) }
                 var modelTotal by remember { mutableLongStateOf(0L) }
@@ -359,7 +360,10 @@ class MainActivity : ComponentActivity() {
                                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text(selectedTab, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                if (featurePage != null) {
+                            AliceFeaturePage(title = featurePage!!, context = this@MainActivity, onBack = { featurePage = null }, onCommand = { runQuickCommand(it) })
+                        } else {
+                        Text(selectedTab, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                                 when (selectedTab) {
                                     "Музыка" -> {
                                         Text("Управляй музыкой быстрыми действиями.", color = Color(0xFFCFC3E8), fontSize = 14.sp)
@@ -390,6 +394,11 @@ class MainActivity : ComponentActivity() {
                                     }
                                     "Ещё" -> {
                                         Text("Настройки помощника и функции ALICE BUDS", color = Color(0xFFCFC3E8), fontSize = 14.sp)
+                                        listOf("Профиль голоса", "Память", "Напоминания", "Режимы поведения", "Диагностика", "Настройки").forEach { page ->
+                                            Surface(modifier = Modifier.fillMaxWidth().clickable { featurePage = page }, shape = RoundedCornerShape(18.dp), color = Color(0xFF39245F), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))) {
+                                                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Text(page, modifier = Modifier.weight(1f), color = Color.White, fontSize = 15.sp); Text("›", color = Color(0xFFD8B6FF), fontSize = 24.sp) }
+                                            }
+                                        }
                                         listOf("Команды и функции" to { showCommands = true }, "Назначить помощником Android" to { requestAssistantRole() }).forEach { (label, action) ->
                                             Surface(
                                                 modifier = Modifier.fillMaxWidth().clickable { action() },
@@ -419,6 +428,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                        }
                             }
                         }
                     }
