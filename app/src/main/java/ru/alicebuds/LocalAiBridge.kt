@@ -65,9 +65,9 @@ object LocalAiBridge {
         val file = modelFile(context)
         check(isModelReady(context)) { "Сначала скачай локальную модель ИИ в приложении." }
         val history = conversation.takeLast(6).joinToString("") { (user, assistant) ->
-            "<|im_start|>user\\n$user<|im_end|>\\n<|im_start|>assistant\\n$assistant<|im_end|>\\n"
+            "<|im_start|>user\n$user<|im_end|>\n<|im_start|>assistant\n$assistant<|im_end|>\n"
         }
-        val prompt = history + "<|im_start|>user\\n${question.take(900)}<|im_end|>\\n"
+        val prompt = history + "<|im_start|>user\n${question.take(900)}<|im_end|>\n"
         val answer = generateNative(file.absolutePath, prompt)
             .replace(Regex("<\\|im_end\\|>|<\\|im_start\\|>"), "")
             .trim()
