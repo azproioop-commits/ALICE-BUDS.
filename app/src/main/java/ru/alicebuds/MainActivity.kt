@@ -29,6 +29,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
@@ -149,24 +152,6 @@ private fun AssistantOrb(isActive: Boolean, onClick: () -> Unit) {
             style = Stroke(width = 1.8.dp.toPx())
         )
 
-        // Soft inner white Alice mark.
-        val mark = Path().apply {
-            moveTo(cx, cy - sphereRadius * 0.43f)
-            cubicTo(cx - sphereRadius * 0.18f, cy - sphereRadius * 0.42f,
-                cx - sphereRadius * 0.48f, cy + sphereRadius * 0.13f,
-                cx - sphereRadius * 0.45f, cy + sphereRadius * 0.36f)
-            cubicTo(cx - sphereRadius * 0.42f, cy + sphereRadius * 0.56f,
-                cx - sphereRadius * 0.18f, cy + sphereRadius * 0.58f,
-                cx, cy + sphereRadius * 0.58f)
-            cubicTo(cx + sphereRadius * 0.20f, cy + sphereRadius * 0.58f,
-                cx + sphereRadius * 0.44f, cy + sphereRadius * 0.54f,
-                cx + sphereRadius * 0.46f, cy + sphereRadius * 0.35f)
-            cubicTo(cx + sphereRadius * 0.48f, cy + sphereRadius * 0.12f,
-                cx + sphereRadius * 0.18f, cy - sphereRadius * 0.42f,
-                cx, cy - sphereRadius * 0.43f)
-            close()
-        }
-        drawPath(mark, Color(0xFFFFF8FF))
     }
 }
 
@@ -217,6 +202,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Color(0xFF090713), surface = Color(0xFF211A35))) {
                 var showCommands by remember { mutableStateOf(false) }
+                var selectedTab by remember { mutableStateOf("Главная") }
                 var modelDownloadActive by remember { mutableStateOf(false) }
                 var modelDownloaded by remember { mutableLongStateOf(0L) }
                 var modelTotal by remember { mutableLongStateOf(0L) }
@@ -275,7 +261,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     Column(
-                        Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 22.dp).padding(bottom = 205.dp),
+                        Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 22.dp).padding(bottom = 112.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -310,7 +296,7 @@ class MainActivity : ComponentActivity() {
                                 Text("Доступно обновление · ${update?.version}", color = Color(0xFFD8C9FF), fontSize = 12.sp)
                             }
                         }
-                        if (!localAiReady) {
+                        if (!localAiReady && selectedTab == "Ещё") {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(22.dp),
@@ -362,37 +348,105 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).navigationBarsPadding()
-                            .padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
-                        shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp, bottomStart = 30.dp, bottomEnd = 30.dp),
-                        color = Color(0xFFB7A0FF).copy(alpha = 0.15f),
-                        border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.32f)),
-                        shadowElevation = 24.dp
+                    if (selectedTab != "Главная") {
+                        Surface(
+                            modifier = Modifier.fillMaxSize().padding(top = 86.dp, bottom = 92.dp, start = 16.dp, end = 16.dp),
+                            shape = RoundedCornerShape(28.dp),
+                            color = Color(0xFF100B25).copy(alpha = 0.96f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                        ) {
+                            Column(
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(selectedTab, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                when (selectedTab) {
+                                    "Музыка" -> {
+                                        Text("Управляй музыкой быстрыми действиями.", color = Color(0xFFCFC3E8), fontSize = 14.sp)
+                                        listOf(
+                                            "Включить Яндекс Музыку" to "включи яндекс музыку",
+                                            "Пауза" to "пауза",
+                                            "Следующий трек" to "дальше",
+                                            "Предыдущий трек" to "назад",
+                                            "Громче" to "громче",
+                                            "Тише" to "тише"
+                                        ).forEach { (label, command) ->
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth().clickable { runQuickCommand(command) },
+                                                shape = RoundedCornerShape(18.dp),
+                                                color = Color(0xFF39245F),
+                                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+                                            ) {
+                                                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color(0xFFD8B6FF))
+                                                    Spacer(Modifier.width(12.dp))
+                                                    Text(label, color = Color.White, fontSize = 15.sp)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    "Игры" -> {
+                                        Text("Игровой раздел ещё не подключён. Здесь не будут отображаться кнопки, которые ничего не делают.", color = Color(0xFFCFC3E8), fontSize = 14.sp, lineHeight = 21.sp)
+                                    }
+                                    "Ещё" -> {
+                                        Text("Настройки помощника и функции ALICE BUDS", color = Color(0xFFCFC3E8), fontSize = 14.sp)
+                                        listOf("Команды и функции" to { showCommands = true }, "Назначить помощником Android" to { requestAssistantRole() }).forEach { (label, action) ->
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth().clickable { action() },
+                                                shape = RoundedCornerShape(18.dp),
+                                                color = Color(0xFF39245F),
+                                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+                                            ) {
+                                                Text(label, modifier = Modifier.padding(16.dp), color = Color.White, fontSize = 15.sp)
+                                            }
+                                        }
+                                        if (!localAiReady) {
+                                            Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF21183B), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f))) {
+                                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                                    Text("ЛОКАЛЬНЫЙ ИИ", color = Color.White, fontWeight = FontWeight.Bold)
+                                                    if (modelDownloadActive) {
+                                                        val progress = if (modelTotal > 0L) (modelDownloaded.toFloat() / modelTotal.toFloat()).coerceIn(0f, 1f) else 0f
+                                                        Text("Скачано ${modelDownloaded / 1_000_000L} из ${if (modelTotal > 0L) modelTotal / 1_000_000L else 0} МБ", color = Color(0xFFD7C9F0))
+                                                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = Violet)
+                                                    } else {
+                                                        Text("Модель скачивается один раз и остаётся на телефоне.", color = Color(0xFFCFC3E8), fontSize = 13.sp)
+                                                        Button(onClick = {
+                                                            ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, ModelDownloadService::class.java).setAction(ModelDownloadService.ACTION_START))
+                                                        }, modifier = Modifier.fillMaxWidth()) { Text(if (modelDownloaded > 0L) "Продолжить загрузку" else "Скачать локальный ИИ") }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    NavigationBar(
+                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+                        containerColor = Color(0xFF0D091C).copy(alpha = 0.96f),
+                        contentColor = Color.White
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                            Box(
-                                Modifier.align(Alignment.CenterHorizontally).width(48.dp).height(5.dp)
-                                    .clip(CircleShape).background(Color.White.copy(alpha = 0.58f))
+                        listOf(
+                            Triple("Главная", Icons.Rounded.Home, "Главная"),
+                            Triple("Игры", Icons.Rounded.SportsEsports, "Игры"),
+                            Triple("Музыка", Icons.Rounded.MusicNote, "Музыка"),
+                            Triple("Ещё", Icons.Rounded.GridView, "Ещё")
+                        ).forEach { (label, icon, key) ->
+                            NavigationBarItem(
+                                selected = selectedTab == key,
+                                onClick = { selectedTab = key },
+                                icon = { Icon(icon, contentDescription = label) },
+                                label = { Text(label, fontSize = 11.sp) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Color(0xFFD9B8FF),
+                                    selectedTextColor = Color(0xFFD9B8FF),
+                                    indicatorColor = Color(0xFF43256E),
+                                    unselectedIconColor = Color(0xFF9B8BB7),
+                                    unselectedTextColor = Color(0xFF9B8BB7)
+                                )
                             )
-                            Spacer(Modifier.height(17.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("✦", color = Color(0xFFC9A7FF), fontSize = 25.sp)
-                                Spacer(Modifier.width(10.dp))
-                                Text("Быстрые команды", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.weight(1f))
-                                Text("⌃", color = Color.White, fontSize = 26.sp)
-                            }
-                            Spacer(Modifier.height(14.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                GlassCommand("Включи музыку", Icons.Rounded.MusicNote) { showCommands = true }
-                                GlassCommand("Шумоподавление", Icons.Rounded.Headphones) { showCommands = true }
-                            }
-                            Spacer(Modifier.height(9.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                GlassCommand("Который час?", Icons.Rounded.AccessTime) { showCommands = true }
-                                GlassCommand("Открой приложение", Icons.Rounded.PlayArrow) { showCommands = true }
-                            }
                         }
                     }
 
