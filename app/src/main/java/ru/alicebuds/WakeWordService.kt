@@ -972,6 +972,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             val mode = PersonalAssistantFeatures.currentMode(this)
             val rate = PersonalAssistantFeatures.speechRate(this, mode)
             engine.setSpeechRate(rate)
+            engine.setPitch(PersonalAssistantFeatures.speechPitch(this, mode))
             val speechParams = android.os.Bundle().apply {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, if (mode == "ночь") 0.65f else 1.0f)
             }
