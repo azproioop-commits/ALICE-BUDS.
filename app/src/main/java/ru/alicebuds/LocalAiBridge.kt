@@ -18,26 +18,6 @@ object LocalAiBridge {
     fun modelFile(context: Context): File = File(context.filesDir, MODEL_NAME)
     fun isModelReady(context: Context): Boolean = modelFile(context).let { it.exists() && it.length() > MIN_MODEL_SIZE }
 
-    suspend fun prepareBundledModel(context: Context) = withContext(Dispatchers.IO) {
-        val target = modelFile(context)
-        if (isModelReady(context)) return@withContext
-        val temp = File(context.filesDir, "$MODEL_NAME.bundled.part")
-        if (temp.exists()) temp.delete()
-        context.assets.open(MODEL_NAME).use { input ->
-            temp.outputStream().buffered(1024 * 1024).use { output ->
-                input.copyTo(output, 1024 * 1024)
-                output.flush()
-            }
-        }
-        if (temp.length() < MIN_MODEL_SIZE) {
-            temp.delete()
-            error("Встроенная модель в APK повреждена или неполная")
-        }
-        if (target.exists() && !target.delete()) error("Не удалось заменить файл модели")
-        if (!temp.renameTo(target)) error("Не удалось подготовить встроенную модель")
-        File(context.filesDir, "qwen2.5-0.5b-instruct-q4_k_m.gguf").delete()
-    }
-
     suspend fun downloadModel(context: Context, onProgress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         val target = modelFile(context)
         if (isModelReady(context)) { onProgress(100); return@withContext }
