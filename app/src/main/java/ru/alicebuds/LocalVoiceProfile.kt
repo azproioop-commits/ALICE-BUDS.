@@ -19,13 +19,17 @@ object LocalVoiceProfile {
     private const val KEY_PROFILE = "profile_v1"
     private const val SAMPLE_COUNT = 4
     private val pending = mutableListOf<FloatArray>()
+    @Volatile private var enrolling = false
 
     enum class EnrollmentResult { NOT_ENROLLING, COLLECTED, COMPLETE, INVALID }
 
     @Synchronized
     fun startEnrollment() {
         pending.clear()
+        enrolling = true
     }
+
+    fun isEnrolling(): Boolean = enrolling
 
     @Synchronized
     fun enrollmentCount(): Int = pending.size
@@ -35,6 +39,7 @@ object LocalVoiceProfile {
 
     @Synchronized
     fun addEnrollmentSample(context: Context, pcm: ByteArray): EnrollmentResult {
+        if (!enrolling) return EnrollmentResult.NOT_ENROLLING
         val feature = extractFeatures(pcm) ?: return EnrollmentResult.INVALID
         pending.add(feature)
         if (pending.size < SAMPLE_COUNT) return EnrollmentResult.COLLECTED
@@ -46,12 +51,13 @@ object LocalVoiceProfile {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_PROFILE, json.toString()).apply()
         pending.clear()
+        enrolling = false
         return EnrollmentResult.COMPLETE
     }
 
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_PROFILE).apply()
-        synchronized(this) { pending.clear() }
+        synchronized(this) { pending.clear(); enrolling = false }
     }
 
     fun isLikelyOwner(context: Context, pcm: ByteArray): Boolean {
