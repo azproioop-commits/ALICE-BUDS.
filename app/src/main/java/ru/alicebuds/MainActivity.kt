@@ -192,6 +192,12 @@ private fun RowScope.GlassCommand(label: String, icon: androidx.compose.ui.graph
 @OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
     private var assistantEnabled by mutableStateOf(false)
+    private var localAiReady by mutableStateOf(false)
+
+    override fun onResume() {
+        super.onResume()
+        localAiReady = LocalAiBridge.isModelReady(this)
+    }
     private var pendingStart = false
 
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -219,11 +225,7 @@ class MainActivity : ComponentActivity() {
                 )
                 LaunchedEffect(Unit) { update = UpdateChecker.check(this@MainActivity) }
                 LaunchedEffect(Unit) {
-                    try {
-                        LocalAiBridge.prepareBundledModel(this@MainActivity)
-                    } catch (_: Exception) {
-                        // Model preparation can be retried on the next launch.
-                    }
+                    localAiReady = LocalAiBridge.isModelReady(this@MainActivity)
                 }
 
                 Box(
@@ -295,6 +297,28 @@ class MainActivity : ComponentActivity() {
                                 onClick = { update?.downloadUrl?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
                             ) {
                                 Text("Доступно обновление · ${update?.version}", color = Color(0xFFD8C9FF), fontSize = 12.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        if (localAiReady) {
+                            Text("Локальный ИИ установлен · повторно скачивать не нужно", color = Color(0xFFCBBEFF), fontSize = 12.sp)
+                        } else {
+                            Button(
+                                onClick = {
+                                    try {
+                                        ContextCompat.startForegroundService(
+                                            this@MainActivity,
+                                            Intent(this@MainActivity, ModelDownloadService::class.java)
+                                                .setAction(ModelDownloadService.ACTION_START)
+                                        )
+                                        Toast.makeText(this@MainActivity, "Загрузка ИИ началась. Модель сохранится на телефоне.", Toast.LENGTH_LONG).show()
+                                    } catch (_: Exception) {
+                                        Toast.makeText(this@MainActivity, "Не удалось начать загрузку. Проверь разрешения и интернет.", Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7040C8))
+                            ) {
+                                Text("Скачать ИИ один раз · около 1 ГБ")
                             }
                         }
                     }
