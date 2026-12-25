@@ -154,6 +154,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private fun handleRecognized(text: String, utteranceAudio: ByteArray) {
         if (text.isBlank()) return
         if (LocalVoiceProfile.isEnrolling()) {
+            // Do not enroll the assistant's own spoken prompt as the user's voice.
+            if (latestUtteranceId != null) return
             when (LocalVoiceProfile.addEnrollmentSample(this, utteranceAudio)) {
                 LocalVoiceProfile.EnrollmentResult.COLLECTED -> speak("Образец ${LocalVoiceProfile.enrollmentCount()} из 4 сохранён. Продолжай говорить обычными фразами.")
                 LocalVoiceProfile.EnrollmentResult.COMPLETE -> speak("Голосовой профиль создан и сохранён на телефоне. Теперь я буду пытаться отличать твой голос от чужого.")
