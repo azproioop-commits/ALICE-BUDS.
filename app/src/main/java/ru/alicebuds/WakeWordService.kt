@@ -40,6 +40,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     @Volatile private var lastCommand = ""
     @Volatile private var lastCommandAt = 0L
     @Volatile private var lastHourlyAnnouncement = ""
+    private var musicStartedAt = 0L
+    private var lastMusicOfferAt = 0L
+    private var lastMusicCheckAt = 0L
+    @Volatile private var waitingForMusicOfferAnswer = false
+    @Volatile private var musicOfferDeadline = 0L
     private var worker: Thread? = null
     private var audioRecord: AudioRecord? = null
     private var model: Model? = null
@@ -101,6 +106,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             val buffer = ShortArray(bufferSize)
             while (running && !Thread.currentThread().isInterrupted) {
                 announceHourlyTimeIfNeeded()
+                monitorLongMusicSession()
                 val count = record.read(buffer, 0, buffer.size)
                 if (count <= 0) continue
                 val bytes = ByteArray(count * 2)
@@ -117,6 +123,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 if (waitingForCommand && SystemClock.elapsedRealtime() > commandDeadline) {
                     waitingForCommand = false
                     updateNotification("Готов. Скажи «Алиса».")
+                }
+                if (waitingForMusicOfferAnswer && SystemClock.elapsedRealtime() > musicOfferDeadline) {
+                    waitingForMusicOfferAnswer = false
                 }
             }
             record.stop()
@@ -153,6 +162,21 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 updateNotification("Слушаю команду…")
             }
             return
+        }
+        // Accept yes/no only for the assistant's own music-break question.
+        if (waitingForMusicOfferAnswer && now <= musicOfferDeadline) {
+            when {
+                text == "да" || text.startsWith("да ") || text.startsWith("да,") -> {
+                    waitingForMusicOfferAnswer = false
+                    thread(name = "AliceBudsFunContent") { speak(loadShortNewsOrFact()) }
+                    return
+                }
+                text == "нет" || text.startsWith("нет ") || text.startsWith("нет,") -> {
+                    waitingForMusicOfferAnswer = false
+                    speak("Хорошо, продолжаем музыку.")
+                    return
+                }
+            }
         }
         // A follow-up phrase is accepted only during the short window opened by
         // an explicit "Алиса" wake word. All other conversation is ignored.
@@ -528,6 +552,60 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 speak("Не нашла установленное приложение Яндекс Музыка")
             }
         }
+    }
+
+    private fun monitorLongMusicSession() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastMusicCheckAt < 5000L) return
+        lastMusicCheckAt = now
+        val musicActive = try {
+            getSystemService(AudioManager::class.java).isMusicActive
+        } catch (_: Exception) { false }
+
+        if (!musicActive) {
+            musicStartedAt = 0L
+            return
+        }
+        if (musicStartedAt == 0L) musicStartedAt = now
+
+        val listenedFor = now - musicStartedAt
+        val cooldownPassed = lastMusicOfferAt == 0L || now - lastMusicOfferAt >= 90L * 60L * 1000L
+        if (listenedFor >= 45L * 60L * 1000L && cooldownPassed && !waitingForMusicOfferAnswer) {
+            lastMusicOfferAt = now
+            waitingForMusicOfferAnswer = true
+            musicOfferDeadline = now + 15000L
+            speak("Ты уже довольно долго слушаешь музыку. Хочешь интересный факт или короткую новость? Скажи да или нет.")
+        }
+    }
+
+    private fun loadShortNewsOrFact(): String {
+        try {
+            val url = URL("https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=ru&gl=RU&ceid=RU:ru")
+            val connection = url.openConnection() as HttpURLConnection
+            connection.connectTimeout = 5000
+            connection.readTimeout = 5000
+            connection.setRequestProperty("User-Agent", "ALICE-BUDS/0.15")
+            val xml = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            connection.disconnect()
+            val title = Regex("<item[\\s\\S]*?<title>(.*?)</title>", RegexOption.IGNORE_CASE)
+                .find(xml)?.groupValues?.getOrNull(1)
+                ?.replace("<![CDATA[", "")?.replace("]]>", "")
+                ?.replace("&amp;", "и").orEmpty()
+                .replace("&quot;", "\"").replace("&apos;", "'")
+                .replace("&lt;", "меньше ").replace("&gt;", " больше ")
+                .replace(Regex("<[^>]+>"), "").trim()
+            if (title.isNotBlank()) return "Короткая новость из мира технологий. $title"
+        } catch (_: Exception) {}
+
+        val facts = listOf(
+            "Интересный факт: у осьминога три сердца, а кровь имеет голубоватый оттенок.",
+            "Интересный факт: сутки на Венере длиннее её года.",
+            "Интересный факт: у бананов с ботанической точки зрения ягоды, а клубника — нет.",
+            "Интересный факт: мёд при правильном хранении может сохраняться очень долго.",
+            "Интересный факт: у акул скелет состоит не из костей, а из хряща."
+        )
+        val index = (SystemClock.elapsedRealtime() % facts.size).toInt()
+        return facts[index]
     }
 
     private fun announceHourlyTimeIfNeeded() {
