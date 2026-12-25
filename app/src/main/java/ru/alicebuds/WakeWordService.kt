@@ -965,7 +965,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             audioFocusRequest = request
             audio.requestAudioFocus(request)
             latestUtteranceId = utteranceId
-            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            val mode = PersonalAssistantFeatures.currentMode(this)
+            val rate = when (mode) { "работа" -> 1.02f; "прогулка" -> 0.98f; "ночь" -> 0.86f; else -> 0.94f }
+            engine.setSpeechRate(rate)
+            val speechParams = android.os.Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, if (mode == "ночь") 0.65f else 1.0f)
+            }
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, speechParams, utteranceId)
         } catch (_: Exception) {
             try { engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId) } catch (_: Exception) {}
         }
