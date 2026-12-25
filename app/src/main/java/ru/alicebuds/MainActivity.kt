@@ -84,11 +84,15 @@ class MainActivity : ComponentActivity() {
                 var update by remember { mutableStateOf<UpdateInfo?>(null) }
                 LaunchedEffect(Unit) { update = UpdateChecker.check(this@MainActivity) }
                 var aiModelInstalled by remember { mutableStateOf(LocalAiBridge.isModelReady(this@MainActivity)) }
-                var aiStatus by remember { mutableStateOf("Локальный ИИ не загружен · около 491 МБ") }
+                var aiStatus by remember { mutableStateOf("Встроенный ИИ готовится к первому запуску…") }
                 LaunchedEffect(Unit) {
-                    while (true) {
-                        aiModelInstalled = LocalAiBridge.isModelReady(this@MainActivity)
-                        delay(1000)
+                    try {
+                        LocalAiBridge.prepareBundledModel(this@MainActivity)
+                        aiModelInstalled = true
+                        aiStatus = "Локальный ИИ встроен · работает без скачивания"
+                    } catch (e: Exception) {
+                        aiModelInstalled = false
+                        aiStatus = "Ошибка подготовки ИИ: ${e.message ?: "модель не найдена в APK"}"
                     }
                 }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF24143A), Color(0xFF090711), Color(0xFF07060C))))) {
@@ -159,29 +163,13 @@ class MainActivity : ComponentActivity() {
                             Text("☰  Все голосовые команды", fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.height(10.dp))
-                        if (!aiModelInstalled) {
-                            OutlinedButton(
-                                onClick = {
-                                    try {
-                                        ContextCompat.startForegroundService(
-                                            this@MainActivity,
-                                            Intent(this@MainActivity, ModelDownloadService::class.java)
-                                                .setAction(ModelDownloadService.ACTION_START)
-                                        )
-                                        aiStatus = "Загрузка идёт в фоне · можешь закрыть приложение"
-                                    } catch (e: Exception) {
-                                        aiStatus = "Не удалось начать загрузку: ${e.message ?: "ошибка"}"
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().height(50.dp),
-                                shape = RoundedCornerShape(16.dp)
-                            ) {
-                                Text("Скачать ИИ в фоне · ~491 МБ", fontWeight = FontWeight.SemiBold)
-                            }
-                            Text(aiStatus, color = Color(0xFFB8A9CE), fontSize = 11.sp, textAlign = TextAlign.Center)
-                            Spacer(Modifier.height(14.dp))
-                            Text("Модель нужна для ответов на вопросы без интернета. Загрузка продолжится в фоне, прогресс будет в уведомлении.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
-                        }
+                        Text(
+                            if (aiModelInstalled) "Локальный ИИ встроен · работает без интернета"
+                            else aiStatus,
+                            color = Color(0xFFB8A9CE),
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center
+                        )
                         Spacer(Modifier.height(16.dp))
                         Text("ALICE BUDS · " + BuildConfig.VERSION_NAME, color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
                     }
