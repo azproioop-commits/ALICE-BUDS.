@@ -590,7 +590,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             val title = Regex("<item[\\s\\S]*?<title>(.*?)</title>", RegexOption.IGNORE_CASE)
                 .find(xml)?.groupValues?.getOrNull(1)
                 ?.replace("<![CDATA[", "")?.replace("]]>", "")
-                ?.replace("&amp;", "и").orEmpty()
+                ?.replace("&amp;", "&").orEmpty()
                 .replace("&quot;", "\"").replace("&apos;", "'")
                 .replace("&lt;", "меньше ").replace("&gt;", " больше ")
                 .replace(Regex("<[^>]+>"), "").trim()
