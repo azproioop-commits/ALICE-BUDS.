@@ -240,7 +240,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private fun answerQuestion(question: String) {
         thread(name = "AliceBudsAnswer") {
             try {
-                updateNotification("Ищу ответ…")
+                updateNotification(if (LocalAiBridge.isModelReady(this)) "Думаю локально…" else "Ищу краткую справку…")
+                if (LocalAiBridge.isModelReady(this)) {
+                    val localAnswer = LocalAiBridge.answer(this, question)
+                    speak(localAnswer)
+                    return@thread
+                }
                 val encoded = java.net.URLEncoder.encode(question, "UTF-8")
                 val search = readJson(URL("https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encoded + "&format=json&utf8=1&srlimit=1"))
                 val item = search.getJSONObject("query").getJSONArray("search").optJSONObject(0)
@@ -263,7 +268,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         thread(name = "AliceBudsWeather") {
             try {
                 updateNotification("Уточняю погоду…")
-                val place = city.ifBlank { "Amsterdam" }
+                if (city.isBlank()) {
+                    speak("Назови город, например: погода в Москве.")
+                    return@thread
+                }
+                val place = city
                 val encoded = java.net.URLEncoder.encode(place, "UTF-8")
                 val geo = readJson(URL("https://geocoding-api.open-meteo.com/v1/search?name=" + encoded + "&count=1&language=ru&format=json"))
                 val location = geo.optJSONArray("results")?.optJSONObject(0)
