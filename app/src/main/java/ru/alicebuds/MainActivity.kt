@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
                                 assistantEnabled = false
                             } else {
                                 pendingStart = true
-                                val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS)
+                                val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
                                 if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
                                 val missing = permissions.filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
                                 if (missing.isEmpty()) { startAssistant(); assistantEnabled = true; pendingStart = false }
@@ -189,7 +189,7 @@ class MainActivity : ComponentActivity() {
                                 Text("• «Алиса, который час?»\n• «Алиса, поставь таймер на 10 минут»\n• «Алиса, сколько зарядки?» / «сколько процентов телефона?» / «текущая дата»", color = Color.White, lineHeight = 22.sp)
                                 Spacer(Modifier.height(14.dp))
                                 Text("📞 ЗВОНКИ И СООБЩЕНИЯ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
-                                Text("• «Алиса, позвони +7…» — откроет набор номера\\n• «Алиса, напиши смс +7… текст сообщения» — откроет черновик SMS; отправку нужно подтвердить самому", color = Color.White, lineHeight = 22.sp)
+                                Text("• «Алиса, позвони маме» / «позвони [имя контакта]» — вызовет сохранённый контакт без подтверждения\\n• «Алиса, напиши смс +7… текст сообщения» — откроет черновик SMS; отправку нужно подтвердить самому", color = Color.White, lineHeight = 22.sp)
                                 Spacer(Modifier.height(14.dp))
                                 Text("🧭 НАВИГАЦИЯ И ИНТЕРНЕТ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
                                 Text("• «Алиса, построй маршрут до…»\\n• «Алиса, погода в…» — ответит голосом\\n• «Алиса, что такое…» / «почему…» / «расскажи про…» — найдёт краткий ответ и прочитает его", color = Color.White, lineHeight = 22.sp)
