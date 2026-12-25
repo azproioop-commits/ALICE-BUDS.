@@ -200,11 +200,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 if (destination.isNotBlank()) openIntent(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(destination))), "Не получилось открыть навигацию")
             }
             command.startsWith("погода") || command.contains("какая погода") -> {
-                val query = if (command == "погода" || command == "какая погода") "погода сейчас" else command
-                openIntent(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", query), "Не получилось найти погоду")
+                answerWeather(command.substringAfter("в ", "").trim())
             }
-            command.startsWith("ответь ") || command.startsWith("что такое ") || command.startsWith("почему ") || command.startsWith("кто такой ") || command.startsWith("кто такая ") -> {
-                openIntent(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", command), "Не получилось найти ответ")
+            command.startsWith("ответь ") || command.startsWith("что такое ") || command.startsWith("почему ") || command.startsWith("кто такой ") || command.startsWith("кто такая ") || command.startsWith("расскажи про ") || command.startsWith("объясни ") -> {
+                val question = command.removePrefix("ответь ").removePrefix("расскажи про ").removePrefix("объясни ").trim()
+                answerQuestion(question)
             }
             command.startsWith("найди ") || command.startsWith("поищи ") || command.startsWith("загугли ") -> {
                 val query = command.substringAfter(' ').trim()
@@ -234,6 +234,73 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             else -> speak("Эту команду пока не поддерживаю")
         }
         updateNotification("Готов. Скажи «Алиса».")
+    }
+
+
+    private fun answerQuestion(question: String) {
+        thread(name = "AliceBudsAnswer") {
+            try {
+                updateNotification("Ищу ответ…")
+                val encoded = java.net.URLEncoder.encode(question, "UTF-8")
+                val search = readJson(URL("https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encoded + "&format=json&utf8=1&srlimit=1"))
+                val item = search.getJSONObject("query").getJSONArray("search").optJSONObject(0)
+                if (item == null) speak("Не нашла краткий ответ. Попробуй задать вопрос иначе.")
+                else {
+                    val id = item.getInt("pageid")
+                    val title = item.optString("title")
+                    val data = readJson(URL("https://ru.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exintro=1&pageids=" + id + "&format=json"))
+                    val extract = data.getJSONObject("query").getJSONObject("pages").getJSONObject(id.toString()).optString("extract")
+                    val clean = extract.replace(Regex("\\s+"), " ").trim().take(650)
+                    speak(if (clean.isNotBlank()) title + ". " + clean else "Нашла статью " + title + ", но краткий ответ недоступен.")
+                }
+            } catch (_: Exception) {
+                speak("Не получилось получить ответ из интернета. Проверь подключение.")
+            } finally { updateNotification("Готов. Скажи «Алиса».") }
+        }
+    }
+
+    private fun answerWeather(city: String) {
+        thread(name = "AliceBudsWeather") {
+            try {
+                updateNotification("Уточняю погоду…")
+                val place = city.ifBlank { "Amsterdam" }
+                val encoded = java.net.URLEncoder.encode(place, "UTF-8")
+                val geo = readJson(URL("https://geocoding-api.open-meteo.com/v1/search?name=" + encoded + "&count=1&language=ru&format=json"))
+                val location = geo.optJSONArray("results")?.optJSONObject(0)
+                if (location == null) speak("Не нашла город. Скажи, например, погода в Москве.")
+                else {
+                    val lat = location.getDouble("latitude")
+                    val lon = location.getDouble("longitude")
+                    val data = readJson(URL("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto"))
+                    val current = data.getJSONObject("current")
+                    val temp = current.optDouble("temperature_2m").toInt()
+                    val feels = current.optDouble("apparent_temperature").toInt()
+                    val humidity = current.optInt("relative_humidity_2m")
+                    val wind = current.optDouble("wind_speed_10m").toInt()
+                    val code = current.optInt("weather_code")
+                    val sky = when (code) {
+                        0 -> "ясно"; 1, 2 -> "малооблачно"; 3 -> "пасмурно"
+                        45, 48 -> "туман"; in 51..57 -> "морось"
+                        in 61..67, in 80..82 -> "дождь"; in 71..77, in 85..86 -> "снег"
+                        in 95..99 -> "гроза"; else -> "переменная погода"
+                    }
+                    speak("Погода в городе " + location.optString("name", place) + ": " + sky + ", " + temp + " градусов, ощущается как " + feels + ", влажность " + humidity + " процентов, ветер " + wind + " километров в час.")
+                }
+            } catch (_: Exception) {
+                speak("Не получилось получить погоду. Проверь подключение к интернету.")
+            } finally { updateNotification("Готов. Скажи «Алиса».") }
+        }
+    }
+
+    private fun readJson(url: URL): JSONObject {
+        val connection = url.openConnection() as HttpURLConnection
+        connection.connectTimeout = 7000
+        connection.readTimeout = 9000
+        connection.setRequestProperty("User-Agent", "AliceBuds/0.9 Android")
+        return try {
+            if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP error")
+            JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        } finally { connection.disconnect() }
     }
 
     private fun openMyMusic() {
