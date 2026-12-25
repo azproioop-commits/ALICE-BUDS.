@@ -81,13 +81,13 @@ class MainActivity : ComponentActivity() {
                             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                                 Text("Примеры команд", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 Spacer(Modifier.height(8.dp))
-                                Text("«Алиса, включи музыку» · «Алиса, открой Telegram»\n«Алиса, открой YouTube» · «Алиса, поставь таймер на 10 минут»\nБез «Алиса»: пауза, продолжи, дальше, назад, громче, тише", color = Color(0xFFB8A9CE), fontSize = 12.sp, lineHeight = 19.sp)
+                                Text("«Алиса, включи Скалли Милано — Бубубу»\n«Алиса, найди песню…» · «Алиса, открой Telegram»\nБез «Алиса»: пауза, продолжи, дальше, назад, громче, тише", color = Color(0xFFB8A9CE), fontSize = 12.sp, lineHeight = 19.sp)
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        Text("Первый запуск скачает модель (~45 МБ). Для работы нужны микрофон и постоянное уведомление. Голос зависит от установленного русского TTS-движка Android.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
+                        Text("Каждый час помощник голосом сообщает время, пока он включён. Поиск песен открывает результаты в Яндекс Музыке. Первый запуск скачает модель (~45 МБ). Для работы нужны микрофон и постоянное уведомление. Голос зависит от установленного русского TTS-движка Android.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
                         Spacer(Modifier.height(16.dp))
-                        Text("ALICE BUDS · 0.4.0", color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
+                        Text("ALICE BUDS · 0.5.0", color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
                     }
                 }
             }
