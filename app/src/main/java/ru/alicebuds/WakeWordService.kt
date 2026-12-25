@@ -234,6 +234,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             command.contains("узнаёшь меня") || command.contains("мой голос настроен") -> {
                 speak(if (LocalVoiceProfile.hasProfile(this)) "Голосовой профиль сохранён. Я буду сверять с ним голос перед выполнением команд." else "Голосовой профиль ещё не настроен. Скажи: Алиса, настрой мой голос.")
             }
+        }
+
         when {
             command.startsWith("запомни ") || command.startsWith("запомни, ") || command.startsWith("сохрани в памяти ") -> {
                 val note = command.removePrefix("запомни, ").removePrefix("запомни ").removePrefix("сохрани в памяти ").trim()
