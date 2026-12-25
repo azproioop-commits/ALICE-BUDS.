@@ -15,6 +15,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -73,6 +75,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFA77BFF), background = Color(0xFF090711), surface = Color(0xFF1B1526))) {
+                var showCommands by remember { mutableStateOf(false) }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF24143A), Color(0xFF090711), Color(0xFF07060C))))) {
                     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Column(Modifier.fillMaxWidth()) {
@@ -109,17 +112,39 @@ class MainActivity : ComponentActivity() {
                             Text(if (assistantEnabled) "Выключить" else "Включить помощника", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(18.dp))
-                        Surface(color = Color(0xFF211A2D), shape = RoundedCornerShape(16.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                                Text("Попробуй команды", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Spacer(Modifier.height(8.dp))
-                                Text("«Алиса, включи музыку» · «Алиса, поставь таймер на 10 минут»\n«Алиса, расскажи факт» · «Алиса, который час»\n«Алиса, сколько зарядки» · «Алиса, открой Telegram»\nБез «Алиса»: пауза, продолжи, дальше, назад, громче, тише", color = Color(0xFFB8A9CE), fontSize = 12.sp, lineHeight = 19.sp)
-                            }
+                        OutlinedButton(onClick = { showCommands = true }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(16.dp)) {
+                            Text("☰  Все голосовые команды", fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.height(14.dp))
                         Text("Мягкий сигнал прозвучит, когда я услышу «Алиса». Пульсация показывает, что микрофон активен. Первый запуск скачает модель (~45 МБ); для фоновой работы нужно постоянное уведомление.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
                         Spacer(Modifier.height(16.dp))
                         Text("ALICE BUDS · 0.7.0", color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
+                    }
+                    if (showCommands) {
+                        ModalBottomSheet(onDismissRequest = { showCommands = false }, containerColor = Color(0xFF17111F), contentColor = Color.White) {
+                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 30.dp)) {
+                                Text("Команды ALICE BUDS", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                Text("Скажи «Алиса», затем команду. Короткие команды управления музыкой можно говорить без активации.", color = Color(0xFFB8A9CE), fontSize = 13.sp)
+                                Spacer(Modifier.height(18.dp))
+                                Text("🎵 МУЗЫКА", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
+                                Text("• «Алиса, включи Яндекс Музыку»\n• «Алиса, включи мою музыку»\n• «Алиса, включи плейлист»\n• «Алиса, пауза» / «продолжи»\n• «дальше» / «назад»\n• «громче» / «тише»", color = Color.White, lineHeight = 22.sp)
+                                Spacer(Modifier.height(14.dp))
+                                Text("📱 ПРИЛОЖЕНИЯ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
+                                Text("• «Алиса, открой Telegram»\n• «Алиса, открой YouTube»\n• «Алиса, открой Chrome»\n• «Алиса, открой настройки»\n• «Алиса, открой камеру»\n• «Алиса, открой Nothing X»", color = Color.White, lineHeight = 22.sp)
+                                Spacer(Modifier.height(14.dp))
+                                Text("⏰ ВРЕМЯ И ТАЙМЕРЫ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
+                                Text("• «Алиса, который час?»\n• «Алиса, поставь таймер на 10 минут»\n• «Алиса, сколько зарядки?»", color = Color.White, lineHeight = 22.sp)
+                                Spacer(Modifier.height(14.dp))
+                                Text("💬 ОТВЕТЫ И ИНФОРМАЦИЯ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
+                                Text("• «Алиса, расскажи интересный факт»\n• «Алиса, расскажи шутку»\n• «Алиса, привет»\n• «Алиса, какая сегодня дата?»", color = Color.White, lineHeight = 22.sp)
+                                Spacer(Modifier.height(14.dp))
+                                Text("🎧 НАУШНИКИ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
+                                Text("• «Алиса, открой Nothing X»\n• «Алиса, включи шумоподавление» — пока откроет Nothing X; прямое переключение зависит от поддержки приложения.", color = Color.White, lineHeight = 22.sp)
+                                Spacer(Modifier.height(18.dp))
+                                Text("В списке указаны уже поддерживаемые фразы. Новые команды будут добавляться после реализации и проверки.", color = Color(0xFF91869F), fontSize = 12.sp)
+                                Spacer(Modifier.height(12.dp))
+                            }
+                        }
                     }
                 }
             }
