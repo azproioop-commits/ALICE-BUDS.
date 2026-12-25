@@ -225,6 +225,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         if (command == lastCommand && now - lastCommandAt < 2800L) return
         lastCommand = command
         lastCommandAt = now
+        playHearTone()
 
         when {
             command.contains("настрой мой голос") || command.contains("запомни мой голос") || command.contains("обучи мой голос") -> {
@@ -987,6 +988,15 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         val audio = getSystemService(AudioManager::class.java)
         audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
         audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
+    }
+
+    // Short confirmation that a recognized command reached the assistant.
+    private fun playHearTone() {
+        try {
+            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 22)
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP, 65)
+            thread(name = "AliceHearTone") { Thread.sleep(180); tone.release() }
+        } catch (_: Exception) {}
     }
 
     private fun playWakeTone() {
