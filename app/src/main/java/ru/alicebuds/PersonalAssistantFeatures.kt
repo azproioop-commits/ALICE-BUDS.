@@ -97,6 +97,52 @@ object PersonalAssistantFeatures {
         return "Хорошо, напомню: $task через $amount $unitText"
     }
 
+    fun setVoiceStyle(context: Context, command: String): String {
+        val p = prefs(context)
+        return when {
+            command.contains("медлен") || command.contains("спокой") -> {
+                p.edit().putFloat("voice_rate", 0.82f).putFloat("voice_pitch", 1.02f).apply()
+                "Буду говорить медленнее и спокойнее."
+            }
+            command.contains("быстр") || command.contains("энергич") -> {
+                p.edit().putFloat("voice_rate", 1.08f).putFloat("voice_pitch", 1.12f).apply()
+                "Буду говорить быстрее и энергичнее."
+            }
+            command.contains("ниже") -> {
+                p.edit().putFloat("voice_pitch", 0.92f).apply()
+                "Сделала подачу голоса ниже."
+            }
+            command.contains("выше") || command.contains("выразитель") -> {
+                p.edit().putFloat("voice_pitch", 1.18f).apply()
+                "Сделала голос более выразительным."
+            }
+            command.contains("обыч") || command.contains("стандарт") -> {
+                p.edit().putFloat("voice_rate", 0.94f).putFloat("voice_pitch", 1.10f).apply()
+                "Вернула обычную подачу голоса."
+            }
+            else -> "Скажи: говори медленнее, быстрее, ниже, выразительнее или обычно."
+        }
+    }
+
+    fun voiceRate(context: Context): Float = prefs(context).getFloat("voice_rate", 0.94f).coerceIn(0.75f, 1.25f)
+    fun voicePitch(context: Context): Float = prefs(context).getFloat("voice_pitch", 1.10f).coerceIn(0.8f, 1.3f)
+
+    fun toggleNotificationFilter(context: Context, enabled: Boolean): String {
+        prefs(context).edit().putBoolean("smart_notification_filter", enabled).apply()
+        return if (enabled) "Умный фильтр уведомлений включён. В режимах работы и ночи рекламные уведомления не будут попадать в голосовую сводку."
+        else "Умный фильтр уведомлений выключен."
+    }
+
+    fun shouldFilterNotification(context: Context, text: String): Boolean {
+        val p = prefs(context)
+        if (!p.getBoolean("smart_notification_filter", true)) return false
+        val mode = p.getString(MODE_KEY, "normal")
+        if (mode != "work" && mode != "night") return false
+        val normalized = text.lowercase(Locale.ROOT)
+        return listOf("скидка", "акция", "распродажа", "промокод", "реклама", "спецпредложение", "подборка товаров")
+            .any { normalized.contains(it) }
+    }
+
     fun diagnostics(context: Context, modelReady: Boolean, ttsReady: Boolean): String {
         val mic = context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val location = context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
