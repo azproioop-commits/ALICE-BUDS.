@@ -33,7 +33,7 @@ jobs:
           curl -L --fail --retry 5 --retry-delay 3 \
             "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf" \
             -o app/src/main/assets/qwen2.5-0.5b-instruct-q4_k_m.gguf
-          test "$(stat -c%s app/src/main/assets/qwen2.5-0.5b-instruct-q4_k_m.gguf)" -gt 350000000
+          test "$(stat -c%s app/src/main/assets/qwen2.5-0.5b-instruct-q4_k_m.gguf)" -gt 450000000
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Upload APK
