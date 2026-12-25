@@ -667,10 +667,19 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            // Используем стандартный голос Android, без принудительного выбора другого TTS-голоса.
-            tts?.language = Locale("ru", "RU")
-            tts?.setSpeechRate(1.0f)
-            tts?.setPitch(1.0f)
+            val engine = tts
+            engine?.language = Locale("ru", "RU")
+            // Prefer an installed Russian voice explicitly marked as female.
+            // If the TTS engine does not expose gender metadata, use a slightly
+            // brighter pitch and measured pace as a safe fallback.
+            val russianVoices = engine?.voices?.filter { it.locale.language == "ru" }.orEmpty()
+            val femaleVoice = russianVoices.firstOrNull { voice ->
+                val metadata = (voice.name + " " + voice.features.joinToString(" ")).lowercase(Locale.ROOT)
+                metadata.contains("female") || metadata.contains("feminine") || metadata.contains("жен")
+            }
+            if (femaleVoice != null) engine?.voice = femaleVoice
+            engine?.setSpeechRate(0.94f)
+            engine?.setPitch(1.10f)
             tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) { releaseSpeechAudioFocus(utteranceId) }
