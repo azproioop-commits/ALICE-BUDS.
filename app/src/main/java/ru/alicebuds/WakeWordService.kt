@@ -67,6 +67,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == ACTION_QUICK_COMMAND) {
+            intent.getStringExtra(EXTRA_COMMAND)?.takeIf { it.isNotBlank() }?.let { executeCommand(it) }
+            return START_STICKY
+        }
         if (!running) {
             // Keep the CPU awake while the screen is off so AudioRecord can continue
             // receiving microphone buffers when the phone is locked or in a pocket.
@@ -1120,6 +1124,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     companion object {
         const val ACTION_START = "ru.alicebuds.START"
         const val ACTION_STOP = "ru.alicebuds.STOP"
+        const val ACTION_QUICK_COMMAND = "ru.alicebuds.QUICK_COMMAND"
+        const val EXTRA_COMMAND = "ru.alicebuds.EXTRA_COMMAND"
         private const val CHANNEL_ID = "alice_buds_voice"
         private const val NOTIFICATION_ID = 412
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip"
