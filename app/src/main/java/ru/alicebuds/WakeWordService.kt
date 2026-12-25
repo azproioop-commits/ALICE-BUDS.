@@ -265,7 +265,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 }
             } catch (_: Exception) {
                 speak("Не получилось получить ответ из интернета. Проверь подключение.")
-            } finally { updateNotification("Готов. Скажи «Алиса».") }
+            } finally { updateNotification(if (waitingForCommand) "Продолжай разговор…" else "Готов. Скажи «Алиса».") }
         }
     }
 
