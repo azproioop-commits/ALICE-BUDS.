@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -252,7 +253,11 @@ class MainActivity : ComponentActivity() {
                             Text("в наушниках ♡", color = Color(0xFFCFC3E8), fontSize = 11.sp)
                         }
                         Spacer(Modifier.weight(1f))
-                        Text("0.21", color = Color(0xFFBCA8E8), fontSize = 12.sp, modifier = Modifier.padding(end = 4.dp))
+                        Surface(modifier = Modifier.size(46.dp).clickable { selectedTab = "Ещё"; featurePage = "Настройки" }, shape = CircleShape, color = GlassWhite, border = BorderStroke(1.dp, GlassBorder)) {
+    Box(contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.Settings, contentDescription = "Настройки", tint = Color.White, modifier = Modifier.size(22.dp))
+    }
+}
                     }
 
                     Column(
