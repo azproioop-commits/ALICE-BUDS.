@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(14.dp))
                         Text("Мягкий сигнал прозвучит, когда я услышу «Алиса». Пульсация показывает, что микрофон активен. Первый запуск скачает модель (~45 МБ); для фоновой работы нужно постоянное уведомление.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
                         Spacer(Modifier.height(16.dp))
-                        Text("ALICE BUDS · 0.8.0", color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
+                        Text("ALICE BUDS · 0.9.0", color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
                     }
                     if (showCommands) {
                         ModalBottomSheet(onDismissRequest = { showCommands = false }, containerColor = Color(0xFF17111F), contentColor = Color.White) {
@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
                                 Text("🎧 НАУШНИКИ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
                                 Text("• «Алиса, открой Nothing X»\n• «Алиса, включи шумоподавление» — пока откроет Nothing X; прямое переключение зависит от поддержки приложения.", color = Color.White, lineHeight = 22.sp)
                                 Spacer(Modifier.height(18.dp))
-                                Text("В списке указаны уже поддерживаемые фразы. Новые команды будут добавляться после реализации и проверки.", color = Color(0xFF91869F), fontSize = 12.sp)
+                                Text("Ответы и погода требуют интернета. Вопросы пока используют открытую энциклопедию, поэтому сложные и свежие темы могут быть недоступны.", color = Color(0xFF91869F), fontSize = 12.sp)
                                 Spacer(Modifier.height(12.dp))
                             }
                         }
