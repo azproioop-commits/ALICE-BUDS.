@@ -200,29 +200,34 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         lastCommandAt = now
 
         when {
-            command.startsWith("запомни ") || command.startsWith("запомни, ") -> {
-                val note = command.removePrefix("запомни, ").removePrefix("запомни ").trim()
-                speak(if (note.isNotBlank()) AssistantFeatures.remember(this, note) else "Скажи, что именно запомнить.")
+            command.startsWith("запомни ") || command.startsWith("сохрани в памяти ") -> {
+                val note = command.removePrefix("запомни ").removePrefix("сохрани в памяти ").trim().trimStart(',')
+                speak(PersonalAssistantFeatures.remember(this, note))
             }
-            command.contains("что ты помнишь") || command.contains("моя память") -> speak(AssistantFeatures.memorySummary(this))
-            command.startsWith("забудь ") -> speak(AssistantFeatures.forget(this, command.removePrefix("забудь ").trim()))
-            command.startsWith("напомни через ") -> {
-                val match = Regex("напомни через (\\d+)\\s*(минут|минуту|минуты|час|часа|часов)\\s+(.+)").find(command)
-                if (match == null) speak("Скажи, например: напомни через 20 минут позвонить маме.")
-                else {
-                    val amount = match.groupValues[1].toLongOrNull() ?: 0L
-                    val unit = match.groupValues[2]
-                    val delay = amount * if (unit.startsWith("час")) 3600000L else 60000L
-                    speak(AssistantFeatures.scheduleReminder(this, match.groupValues[3], delay))
-                }
+            command.contains("что ты помнишь") || command.contains("моя память") || command.contains("покажи память") -> {
+                speak(PersonalAssistantFeatures.memorySummary(this))
             }
-            command.startsWith("режим ") || command.startsWith("включи режим ") -> {
-                val mode = command.removePrefix("включи режим ").removePrefix("режим ").trim()
-                speak(AssistantFeatures.setMode(this, mode))
+            command.startsWith("забудь ") -> {
+                speak(PersonalAssistantFeatures.forget(this, command.removePrefix("забудь ").trim()))
             }
-            command.contains("какой режим") || command.contains("текущий режим") -> speak(AssistantFeatures.currentMode(this))
-            command.startsWith("говори ") || command.startsWith("голос ") -> speak(AssistantFeatures.setVoiceStyle(this, command))
-            command.contains("самодиагностика") || command.contains("проверь себя") || command.contains("диагностика") -> speak(AssistantFeatures.diagnostics(this))
+            command.contains("очисти память") || command.contains("удали всю память") -> {
+                speak(PersonalAssistantFeatures.clearMemory(this))
+            }
+            command.startsWith("напомни") || command.startsWith("поставь напоминание") -> {
+                speak(PersonalAssistantFeatures.scheduleReminder(this, command))
+            }
+            command.startsWith("режим ") || command.startsWith("включи режим ") || command.startsWith("переключи режим ") -> {
+                val mode = command.removePrefix("включи режим ").removePrefix("переключи режим ").removePrefix("режим ").trim()
+                speak(PersonalAssistantFeatures.setMode(this, mode))
+            }
+            command.contains("какой режим") || command.contains("текущий режим") -> {
+                speak("Сейчас включён режим " + PersonalAssistantFeatures.currentMode(this) + ".")
+            }
+            command.contains("самодиагностика") || command.contains("проверь себя") || command.contains("диагностика") -> {
+                val modelReady = File(filesDir, "vosk-model-small-ru-0.22/am").exists()
+                val ttsReady = tts?.isLanguageAvailable(Locale("ru", "RU"))?.let { it >= TextToSpeech.LANG_AVAILABLE } ?: false
+                speak(PersonalAssistantFeatures.diagnostics(this, modelReady, ttsReady))
+            }
             command.contains("эквалайзер") || command.contains("настрой звук") || command.contains("звуковые эффекты") -> {
                 speak("Открываю системные настройки звука. Возможность менять эквалайзер Яндекс Музыки зависит от прошивки телефона.")
                 openIntent(Intent("android.settings.SOUND_SETTINGS"), "Не удалось открыть настройки звука")
