@@ -45,6 +45,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var recognizer: Recognizer? = null
     private var tts: TextToSpeech? = null
     private var cpuWakeLock: PowerManager.WakeLock? = null
+    private var audioFocusRequest: android.media.AudioFocusRequest? = null
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { }
+    @Volatile private var latestUtteranceId: String? = null
     private val sampleRate = 16000
 
     override fun onCreate() {
@@ -628,7 +631,38 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun speak(text: String) {
-        try { tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "alice-${SystemClock.elapsedRealtime()}") } catch (_: Exception) {}
+        val engine = tts ?: return
+        val utteranceId = "alice-${SystemClock.elapsedRealtime()}"
+        try {
+            // Ask Android to duck music from other apps while the assistant speaks.
+            val audio = getSystemService(AudioManager::class.java)
+            val request = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener(audioFocusListener)
+                .setWillPauseWhenDucked(false)
+                .build()
+            audioFocusRequest = request
+            audio.requestAudioFocus(request)
+            latestUtteranceId = utteranceId
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        } catch (_: Exception) {
+            try { engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId) } catch (_: Exception) {}
+        }
+    }
+
+    private fun releaseSpeechAudioFocus(utteranceId: String?) {
+        if (utteranceId == null || utteranceId != latestUtteranceId) return
+        latestUtteranceId = null
+        try {
+            val request = audioFocusRequest
+            if (request != null) getSystemService(AudioManager::class.java).abandonAudioFocusRequest(request)
+        } catch (_: Exception) {}
+        audioFocusRequest = null
     }
 
     override fun onInit(status: Int) {
@@ -637,6 +671,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             tts?.language = Locale("ru", "RU")
             tts?.setSpeechRate(1.0f)
             tts?.setPitch(1.0f)
+            tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) { releaseSpeechAudioFocus(utteranceId) }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) { releaseSpeechAudioFocus(utteranceId) }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) { releaseSpeechAudioFocus(utteranceId) }
+            })
         }
     }
 
