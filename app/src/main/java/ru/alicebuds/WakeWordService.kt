@@ -954,8 +954,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         val engine = tts ?: return
         val utteranceId = "alice-${SystemClock.elapsedRealtime()}"
         try {
-            engine.setSpeechRate(AssistantFeatures.voiceRate(this))
-            engine.setPitch(AssistantFeatures.voicePitch(this))
             // Ask Android to duck music from other apps while the assistant speaks.
             val audio = getSystemService(AudioManager::class.java)
             val request = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -1006,8 +1004,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 metadata.contains("female") || metadata.contains("feminine") || metadata.contains("жен")
             }
             if (femaleVoice != null) engine?.voice = femaleVoice
-            engine?.setSpeechRate(AssistantFeatures.voiceRate(this))
-            engine?.setPitch(AssistantFeatures.voicePitch(this))
+            val mode = PersonalAssistantFeatures.currentMode(this)
+            engine?.setSpeechRate(PersonalAssistantFeatures.speechRate(this, mode))
+            engine?.setPitch(PersonalAssistantFeatures.speechPitch(this, mode))
             tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) { releaseSpeechAudioFocus(utteranceId) }
