@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 
 @Composable
@@ -82,9 +83,14 @@ class MainActivity : ComponentActivity() {
                 var showCommands by remember { mutableStateOf(false) }
                 var update by remember { mutableStateOf<UpdateInfo?>(null) }
                 LaunchedEffect(Unit) { update = UpdateChecker.check(this@MainActivity) }
-                var aiProgress by remember { mutableIntStateOf(-1) }
-                var aiStatus by remember { mutableStateOf(if (LocalAiBridge.isModelReady(this@MainActivity)) "Локальный ИИ готов · работает без интернета" else "Локальный ИИ не загружен · около 491 МБ") }
-                val scope = rememberCoroutineScope()
+                var aiModelInstalled by remember { mutableStateOf(LocalAiBridge.isModelReady(this@MainActivity)) }
+                var aiStatus by remember { mutableStateOf("Локальный ИИ не загружен · около 491 МБ") }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        aiModelInstalled = LocalAiBridge.isModelReady(this@MainActivity)
+                        delay(1000)
+                    }
+                }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF24143A), Color(0xFF090711), Color(0xFF07060C))))) {
                     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Column(Modifier.fillMaxWidth()) {
@@ -153,11 +159,9 @@ class MainActivity : ComponentActivity() {
                             Text("☰  Все голосовые команды", fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.height(10.dp))
-                        OutlinedButton(
-                            onClick = {
-                                if (LocalAiBridge.isModelReady(this@MainActivity)) {
-                                    aiStatus = "Локальный ИИ уже готов"
-                                } else {
+                        if (!aiModelInstalled) {
+                            OutlinedButton(
+                                onClick = {
                                     try {
                                         ContextCompat.startForegroundService(
                                             this@MainActivity,
@@ -168,21 +172,16 @@ class MainActivity : ComponentActivity() {
                                     } catch (e: Exception) {
                                         aiStatus = "Не удалось начать загрузку: ${e.message ?: "ошибка"}"
                                     }
-                                }
-                            },
-                            enabled = !LocalAiBridge.isModelReady(this@MainActivity),
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text(
-                                if (LocalAiBridge.isModelReady(this@MainActivity)) "Локальный ИИ установлен"
-                                else "Скачать ИИ в фоне · ~491 МБ",
-                                fontWeight = FontWeight.SemiBold
-                            )
+                                },
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text("Скачать ИИ в фоне · ~491 МБ", fontWeight = FontWeight.SemiBold)
+                            }
+                            Text(aiStatus, color = Color(0xFFB8A9CE), fontSize = 11.sp, textAlign = TextAlign.Center)
+                            Spacer(Modifier.height(14.dp))
+                            Text("Модель нужна для ответов на вопросы без интернета. Загрузка продолжится в фоне, прогресс будет в уведомлении.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
                         }
-                        Text(aiStatus, color = Color(0xFFB8A9CE), fontSize = 11.sp, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(14.dp))
-                        Text("Мягкий сигнал прозвучит, когда я услышу «Алиса». Пульсация показывает, что микрофон активен. Модель весит около 491 МБ. Загрузка продолжится, даже если свернуть или закрыть это окно; прогресс будет в уведомлении.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
                         Spacer(Modifier.height(16.dp))
                         Text("ALICE BUDS · " + BuildConfig.VERSION_NAME, color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
                     }
