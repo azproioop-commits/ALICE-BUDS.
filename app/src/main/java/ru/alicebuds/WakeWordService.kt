@@ -223,6 +223,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             command.contains("какой режим") || command.contains("текущий режим") -> {
                 speak("Сейчас включён режим " + PersonalAssistantFeatures.currentMode(this) + ".")
             }
+            command.startsWith("говори ") || command.startsWith("голос ") -> speak(PersonalAssistantFeatures.setVoiceStyle(this, command))
+            command.contains("включи умный фильтр") || command.contains("включи фильтр уведомлений") -> speak(PersonalAssistantFeatures.toggleNotificationFilter(this, true))
+            command.contains("выключи умный фильтр") || command.contains("выключи фильтр уведомлений") -> speak(PersonalAssistantFeatures.toggleNotificationFilter(this, false))
             command.contains("самодиагностика") || command.contains("проверь себя") || command.contains("диагностика") -> {
                 val modelReady = File(filesDir, "vosk-model-small-ru-0.22/am").exists()
                 val ttsReady = tts?.isLanguageAvailable(Locale("ru", "RU"))?.let { it >= TextToSpeech.LANG_AVAILABLE } ?: false
