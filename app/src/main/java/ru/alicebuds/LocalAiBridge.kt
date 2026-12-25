@@ -53,7 +53,7 @@ object LocalAiBridge {
                         if (count < 0) break
                         output.write(buffer, 0, count)
                         downloaded += count
-                        if (total > 0L) onProgress(((downloaded * 100L) / total).toInt().coerceIn(0, 99))
+                        onProgress(downloaded, total)
                     }
                 }
                 output.fd.sync()
