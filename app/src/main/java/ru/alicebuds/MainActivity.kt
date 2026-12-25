@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(14.dp))
                         Text("Мягкий сигнал прозвучит, когда я услышу «Алиса». Пульсация показывает, что микрофон активен. Первый запуск скачает модель (~45 МБ); для фоновой работы нужно постоянное уведомление.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
                         Spacer(Modifier.height(16.dp))
-                        Text("ALICE BUDS · 0.7.0", color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
+                        Text("ALICE BUDS · 0.8.0", color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
                     }
                     if (showCommands) {
                         ModalBottomSheet(onDismissRequest = { showCommands = false }, containerColor = Color(0xFF17111F), contentColor = Color.White) {
@@ -134,6 +134,12 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(14.dp))
                                 Text("⏰ ВРЕМЯ И ТАЙМЕРЫ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
                                 Text("• «Алиса, который час?»\n• «Алиса, поставь таймер на 10 минут»\n• «Алиса, сколько зарядки?»", color = Color.White, lineHeight = 22.sp)
+                                Spacer(Modifier.height(14.dp))
+                                Text("📞 ЗВОНКИ И СООБЩЕНИЯ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
+                                Text("• «Алиса, позвони +7…» — откроет набор номера\\n• «Алиса, напиши смс +7… текст сообщения» — откроет черновик SMS; отправку нужно подтвердить самому", color = Color.White, lineHeight = 22.sp)
+                                Spacer(Modifier.height(14.dp))
+                                Text("🧭 НАВИГАЦИЯ И ИНТЕРНЕТ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
+                                Text("• «Алиса, построй маршрут до…»\\n• «Алиса, погода в…»\\n• «Алиса, что такое…» / «почему…» — откроет веб-поиск", color = Color.White, lineHeight = 22.sp)
                                 Spacer(Modifier.height(14.dp))
                                 Text("💬 ОТВЕТЫ И ИНФОРМАЦИЯ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
                                 Text("• «Алиса, расскажи интересный факт»\n• «Алиса, расскажи шутку»\n• «Алиса, привет»\n• «Алиса, какая сегодня дата?»", color = Color.White, lineHeight = 22.sp)
