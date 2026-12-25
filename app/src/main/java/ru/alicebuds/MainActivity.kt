@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
                                 Text("• «Алиса, позвони +7…» — откроет набор номера\\n• «Алиса, напиши смс +7… текст сообщения» — откроет черновик SMS; отправку нужно подтвердить самому", color = Color.White, lineHeight = 22.sp)
                                 Spacer(Modifier.height(14.dp))
                                 Text("🧭 НАВИГАЦИЯ И ИНТЕРНЕТ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
-                                Text("• «Алиса, построй маршрут до…»\\n• «Алиса, погода в…»\\n• «Алиса, что такое…» / «почему…» — откроет веб-поиск", color = Color.White, lineHeight = 22.sp)
+                                Text("• «Алиса, построй маршрут до…»\\n• «Алиса, погода в…» — ответит голосом\\n• «Алиса, что такое…» / «почему…» / «расскажи про…» — найдёт краткий ответ и прочитает его", color = Color.White, lineHeight = 22.sp)
                                 Spacer(Modifier.height(14.dp))
                                 Text("💬 ОТВЕТЫ И ИНФОРМАЦИЯ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
                                 Text("• «Алиса, расскажи интересный факт»\n• «Алиса, расскажи шутку»\n• «Алиса, привет»\n• «Алиса, какая сегодня дата?»", color = Color.White, lineHeight = 22.sp)
