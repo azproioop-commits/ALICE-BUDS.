@@ -15,7 +15,9 @@ object LocalAiBridge {
 
     init { System.loadLibrary("alice_llama") }
 
-    external fun generateNative(modelPath: String, question: String): String
+    external fun generateNative(modelPath: String, prompt: String): String
+
+    private val conversation = mutableListOf<Pair<String, String>>()
 
     fun modelFile(context: Context): File = File(context.filesDir, MODEL_NAME)
 
@@ -58,11 +60,26 @@ object LocalAiBridge {
         } finally { connection.disconnect() }
     }
 
+    @Synchronized
     fun answer(context: Context, question: String): String {
         val file = modelFile(context)
         check(isModelReady(context)) { "Сначала скачай локальную модель ИИ в приложении." }
-        return generateNative(file.absolutePath, question)
+        val history = conversation.takeLast(6).joinToString("") { (user, assistant) ->
+            "<|im_start|>user\\n$user<|im_end|>\\n<|im_start|>assistant\\n$assistant<|im_end|>\\n"
+        }
+        val prompt = history + "<|im_start|>user\\n${question.take(900)}<|im_end|>\\n"
+        val answer = generateNative(file.absolutePath, prompt)
             .replace(Regex("<\\|im_end\\|>|<\\|im_start\\|>"), "")
             .trim()
+        if (answer.isNotBlank()) {
+            conversation.add(question.take(900) to answer.take(1800))
+            while (conversation.size > 6) conversation.removeAt(0)
+        }
+        return answer
+    }
+
+    @Synchronized
+    fun clearConversation() {
+        conversation.clear()
     }
 }
