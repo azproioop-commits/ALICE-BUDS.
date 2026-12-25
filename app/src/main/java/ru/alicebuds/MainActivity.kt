@@ -64,6 +64,7 @@ private fun MicPulse(isActive: Boolean) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
     private var assistantEnabled by mutableStateOf(false)
     private var pendingStart = false
