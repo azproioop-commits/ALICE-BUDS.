@@ -165,6 +165,19 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         lastCommandAt = now
 
         when {
+            command.contains("поставь лайк") || command.contains("лайкни песню") ||
+                command.contains("добавь в понравившиеся") || command.contains("добавь в любимые") ||
+                command.contains("мне нравится эта песня") || command == "лайк" -> {
+                when (YandexMusicLikeService.requestLike()) {
+                    "liked" -> speak("Поставила лайк текущей песне")
+                    "already" -> speak("Эта песня уже отмечена как понравившаяся")
+                    "not_active" -> speak("Открой Яндекс Музыку и выведи плеер на экран, чтобы я могла нажать лайк")
+                    else -> {
+                        speak("Для лайка включи службу ALICE BUDS в специальных возможностях Android")
+                        openIntent(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS), "Не получилось открыть специальные возможности")
+                    }
+                }
+            }
             command.contains("включи музыку") || command == "музыку" || command.contains("поставь музыку") ||
                 command.contains("запусти музыку") || command.contains("вруби музыку") ||
                 command.contains("включи яндекс музыку") || command.contains("включи мою музыку") ||
@@ -212,7 +225,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 val requested = command.removePrefix("позвони мне ").removePrefix("позвони ").removePrefix("набери ").trim()
                 val number = requested.replace(Regex("[^+0-9]"), "")
                 if (number.length >= 5) {
-                    openIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "Не получилось открыть набор номера")
+                    if (checkSelfPermission(android.Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+                        openIntent(Intent(Intent.ACTION_CALL, Uri.parse("tel:$number")), "Не получилось начать вызов")
+                    } else speak("Разреши ALICE BUDS совершать звонки в настройках разрешений")
                 } else if (requested.isNotBlank()) {
                     callContactByName(requested)
                 } else {
@@ -476,8 +491,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 speak("Не нашла контакт $requestedName в телефонной книге")
                 return
             }
-            speak("Открываю номер контакта ${foundName}. Проверь имя и нажми вызов")
-            openIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))), "Не получилось открыть набор номера")
+            if (checkSelfPermission(android.Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+                speak("Разреши ALICE BUDS совершать звонки в настройках разрешений")
+                return
+            }
+            speak("Звоню контакту ${foundName}")
+            val dialable = number.replace(Regex("[^+0-9]"), "")
+            openIntent(Intent(Intent.ACTION_CALL, Uri.parse("tel:$dialable")), "Не получилось начать вызов")
         } catch (_: SecurityException) {
             speak("Нет разрешения на чтение контактов")
         } catch (_: Exception) {
