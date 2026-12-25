@@ -178,10 +178,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     }
                 }
             }
-            command.startsWith("включи ") && !listOf("включи музыку", "включи яндекс музыку", "включи мою музыку", "включи плейлист", "включи радио", "включи звук").any { command.startsWith(it) } -> {
-                val query = command.removePrefix("включи ").trim()
-                if (query.isNotBlank()) playYandexTrack(query) else speak("Назови исполнителя и песню")
-            }
             command.startsWith("включи песню ") || command.startsWith("включи трек ") ||
                 command.startsWith("поставь песню ") || command.startsWith("поставь трек ") ||
                 command.startsWith("найди песню ") || command.startsWith("найди трек ") ||
@@ -189,6 +185,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 val query = command.removePrefix("включи песню ").removePrefix("включи трек ")
                     .removePrefix("поставь песню ").removePrefix("поставь трек ")
                     .removePrefix("найди песню ").removePrefix("найди трек ").trim()
+                if (query.isNotBlank()) playYandexTrack(query) else speak("Назови исполнителя и песню")
+            }
+            command.startsWith("включи ") && !listOf("включи музыку", "включи яндекс музыку", "включи мою музыку", "включи плейлист", "включи радио", "включи звук").any { command.startsWith(it) } -> {
+                val query = command.removePrefix("включи ").trim()
                 if (query.isNotBlank()) playYandexTrack(query) else speak("Назови исполнителя и песню")
             }
             command.contains("включи музыку") || command == "музыку" || command.contains("поставь музыку") ||
