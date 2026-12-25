@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 
 @Composable
@@ -76,6 +78,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFA77BFF), background = Color(0xFF090711), surface = Color(0xFF1B1526))) {
                 var showCommands by remember { mutableStateOf(false) }
+                var aiProgress by remember { mutableIntStateOf(-1) }
+                var aiStatus by remember { mutableStateOf(if (LocalAiBridge.isModelReady(this@MainActivity)) "Локальный ИИ готов · работает без интернета" else "Локальный ИИ не загружен · около 491 МБ") }
+                val scope = rememberCoroutineScope()
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF24143A), Color(0xFF090711), Color(0xFF07060C))))) {
                     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Column(Modifier.fillMaxWidth()) {
@@ -115,10 +120,45 @@ class MainActivity : ComponentActivity() {
                         OutlinedButton(onClick = { showCommands = true }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(16.dp)) {
                             Text("☰  Все голосовые команды", fontWeight = FontWeight.SemiBold)
                         }
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = {
+                                if (LocalAiBridge.isModelReady(this@MainActivity)) {
+                                    aiStatus = "Локальный ИИ уже готов"
+                                } else if (aiProgress < 0) {
+                                    aiProgress = 0
+                                    scope.launch {
+                                        try {
+                                            LocalAiBridge.downloadModel(this@MainActivity) { value ->
+                                                runOnUiThread {
+                                                    aiProgress = value
+                                                    aiStatus = "Загрузка модели ИИ: $value%"
+                                                }
+                                            }
+                                            aiStatus = "Локальный ИИ готов · теперь отвечает без интернета"
+                                        } catch (e: Exception) {
+                                            aiProgress = -1
+                                            aiStatus = "Не удалось скачать модель: " + (e.message ?: "ошибка сети")
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = aiProgress < 0,
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text(
+                                if (aiProgress in 0..99) "Загружаю ИИ · $aiProgress%"
+                                else if (LocalAiBridge.isModelReady(this@MainActivity)) "Локальный ИИ установлен"
+                                else "Скачать локальный ИИ · ~491 МБ",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Text(aiStatus, color = Color(0xFFB8A9CE), fontSize = 11.sp, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(14.dp))
                         Text("Мягкий сигнал прозвучит, когда я услышу «Алиса». Пульсация показывает, что микрофон активен. Первый запуск скачает модель (~45 МБ); для фоновой работы нужно постоянное уведомление.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
                         Spacer(Modifier.height(16.dp))
-                        Text("ALICE BUDS · 0.9.0", color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
+                        Text("ALICE BUDS · 0.10.0", color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
                     }
                     if (showCommands) {
                         ModalBottomSheet(onDismissRequest = { showCommands = false }, containerColor = Color(0xFF17111F), contentColor = Color.White) {
@@ -147,7 +187,7 @@ class MainActivity : ComponentActivity() {
                                 Text("🎧 НАУШНИКИ", color = Color(0xFFC9A8FF), fontWeight = FontWeight.Bold)
                                 Text("• «Алиса, открой Nothing X»\n• «Алиса, включи шумоподавление» — пока откроет Nothing X; прямое переключение зависит от поддержки приложения.", color = Color.White, lineHeight = 22.sp)
                                 Spacer(Modifier.height(18.dp))
-                                Text("Ответы и погода требуют интернета. Вопросы пока используют открытую энциклопедию, поэтому сложные и свежие темы могут быть недоступны.", color = Color(0xFF91869F), fontSize = 12.sp)
+                                Text("После загрузки локальной модели ответы формируются на телефоне без интернета. Без модели используется краткая справка из открытой энциклопедии.", color = Color(0xFF91869F), fontSize = 12.sp)
                                 Spacer(Modifier.height(12.dp))
                             }
                         }
