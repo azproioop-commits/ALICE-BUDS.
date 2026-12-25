@@ -31,7 +31,7 @@ fun AliceFeaturePage(
     var reminderText by remember { mutableStateOf("") }
     var reminderMinutes by remember { mutableStateOf("20") }
     val prefs = context.getSharedPreferences("alice_personal_features", Context.MODE_PRIVATE)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("‹", color = Color.White, fontSize = 32.sp, modifier = Modifier.clickable { onBack() }.padding(end = 14.dp))
             Text(title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
