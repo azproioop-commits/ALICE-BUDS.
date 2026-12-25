@@ -100,6 +100,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             updateNotification("Готов. Скажи «Алиса» или короткую команду.")
             val buffer = ShortArray(bufferSize)
             while (running && !Thread.currentThread().isInterrupted) {
+                announceHourlyTimeIfNeeded()
                 val count = record.read(buffer, 0, buffer.size)
                 if (count <= 0) continue
                 val bytes = ByteArray(count * 2)
@@ -527,6 +528,16 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 speak("Не нашла установленное приложение Яндекс Музыка")
             }
         }
+    }
+
+    private fun announceHourlyTimeIfNeeded() {
+        val calendar = Calendar.getInstance()
+        if (calendar.get(Calendar.MINUTE) != 0) return
+        val hourKey = "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.DAY_OF_YEAR)}-${calendar.get(Calendar.HOUR_OF_DAY)}"
+        if (hourKey == lastHourlyAnnouncement) return
+        lastHourlyAnnouncement = hourKey
+        val time = java.text.SimpleDateFormat("H:mm", Locale.getDefault()).format(calendar.time)
+        speak("Сейчас $time")
     }
 
     private fun openNamedApp(name: String) {
