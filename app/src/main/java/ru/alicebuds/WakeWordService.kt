@@ -231,7 +231,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             }
             command.contains("доброе утро") -> speak("Доброе утро! Пусть день будет удачным.")
             command.contains("спокойной ночи") -> speak("Спокойной ночи. Хорошего отдыха.")
-            else -> speak("Эту команду пока не поддерживаю")
+            else -> answerQuestion(command)
         }
         updateNotification("Готов. Скажи «Алиса».")
     }
@@ -244,6 +244,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 if (LocalAiBridge.isModelReady(this)) {
                     val localAnswer = LocalAiBridge.answer(this, question)
                     speak(localAnswer)
+                    waitingForCommand = true
+                    commandDeadline = SystemClock.elapsedRealtime() + 18000L
+                    updateNotification("Можешь продолжить разговор — слушаю ещё 18 секунд.")
                     return@thread
                 }
                 val encoded = java.net.URLEncoder.encode(question, "UTF-8")
@@ -257,6 +260,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     val extract = data.getJSONObject("query").getJSONObject("pages").getJSONObject(id.toString()).optString("extract")
                     val clean = extract.replace(Regex("\\s+"), " ").trim().take(650)
                     speak(if (clean.isNotBlank()) title + ". " + clean else "Нашла статью " + title + ", но краткий ответ недоступен.")
+                    waitingForCommand = true
+                    commandDeadline = SystemClock.elapsedRealtime() + 12000L
                 }
             } catch (_: Exception) {
                 speak("Не получилось получить ответ из интернета. Проверь подключение.")
