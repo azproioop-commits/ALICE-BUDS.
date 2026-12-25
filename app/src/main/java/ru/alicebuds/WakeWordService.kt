@@ -216,6 +216,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             command.startsWith("напомни") || command.startsWith("поставь напоминание") -> {
                 speak(PersonalAssistantFeatures.scheduleReminder(this, command))
             }
+            command.startsWith("говори ") || command.startsWith("голос ") -> {
+                speak(PersonalAssistantFeatures.setVoiceStyle(this, command))
+            }
             command.startsWith("режим ") || command.startsWith("включи режим ") || command.startsWith("переключи режим ") -> {
                 val mode = command.removePrefix("включи режим ").removePrefix("переключи режим ").removePrefix("режим ").trim()
                 speak(PersonalAssistantFeatures.setMode(this, mode))
@@ -969,7 +972,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             audio.requestAudioFocus(request)
             latestUtteranceId = utteranceId
             val mode = PersonalAssistantFeatures.currentMode(this)
-            val rate = when (mode) { "работа" -> 1.02f; "прогулка" -> 0.98f; "ночь" -> 0.86f; else -> 0.94f }
+            val rate = PersonalAssistantFeatures.speechRate(this, mode)
             engine.setSpeechRate(rate)
             val speechParams = android.os.Bundle().apply {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, if (mode == "ночь") 0.65f else 1.0f)
