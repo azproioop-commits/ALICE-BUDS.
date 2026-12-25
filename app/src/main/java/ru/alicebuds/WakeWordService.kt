@@ -100,7 +100,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             updateNotification("Готов. Скажи «Алиса» или короткую команду.")
             val buffer = ShortArray(bufferSize)
             while (running && !Thread.currentThread().isInterrupted) {
-                announceHourlyTimeIfNeeded()
                 val count = record.read(buffer, 0, buffer.size)
                 if (count <= 0) continue
                 val bytes = ByteArray(count * 2)
@@ -139,11 +138,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private fun handleRecognized(text: String) {
         if (text.isBlank()) return
         val now = SystemClock.elapsedRealtime()
-        val wakeAt = text.indexOf("алиса")
-        if (wakeAt >= 0) {
-            val command = text.substring(wakeAt + "алиса".length).trim()
+        // Wake phrase must be a separate word, never a substring inside another word.
+        val wakeMatch = Regex("(^|\\\\s)алиса($|\\\\s)").find(text)
+        if (wakeMatch != null) {
+            val command = text.substring(wakeMatch.range.last + 1).trim()
+            waitingForCommand = false
             if (command.isNotBlank()) {
-                waitingForCommand = false
                 executeCommand(command)
             } else {
                 waitingForCommand = true
@@ -153,12 +153,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             }
             return
         }
-        if (waitingForCommand) {
+        // A follow-up phrase is accepted only during the short window opened by
+        // an explicit "Алиса" wake word. All other conversation is ignored.
+        if (waitingForCommand && now <= commandDeadline) {
             waitingForCommand = false
             executeCommand(text)
-            return
+            updateNotification("Готов. Скажи «Алиса».")
         }
-        if (text in QUICK_COMMANDS) executeCommand(text)
     }
 
     private fun executeCommand(raw: String) {
@@ -525,16 +526,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun announceHourlyTimeIfNeeded() {
-        val calendar = Calendar.getInstance()
-        if (calendar.get(Calendar.MINUTE) != 0) return
-        val hourKey = "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.DAY_OF_YEAR)}-${calendar.get(Calendar.HOUR_OF_DAY)}"
-        if (hourKey == lastHourlyAnnouncement) return
-        lastHourlyAnnouncement = hourKey
-        val time = java.text.SimpleDateFormat("H:mm", Locale.getDefault()).format(calendar.time)
-        speak("Сейчас $time")
-    }
-
     private fun openNamedApp(name: String) {
         val requested = name.lowercase(Locale("ru")).trim()
             .removePrefix("приложение ").removePrefix("мне ").removePrefix("в ").trim()
@@ -803,6 +794,5 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         private const val CHANNEL_ID = "alice_buds_voice"
         private const val NOTIFICATION_ID = 412
         private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip"
-        private val QUICK_COMMANDS = setOf("стоп", "пауза", "продолжи", "дальше", "назад", "громче", "тише")
     }
 }
