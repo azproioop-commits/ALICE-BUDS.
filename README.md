@@ -1,22 +1,20 @@
-# ALICE BUDS
+# ALICE BUDS 0.3.0
 
-Android companion app for CMF Buds Pro 2 and the official Yandex Alice assistant.
+Android-first Russian offline voice assistant for Android phones and Bluetooth earbuds.
 
-## Current MVP (0.1.0)
-- Dark-purple Android interface.
-- Launches the Android system assistant through the supported ACTION_ASSIST intent.
-- Opens Android assistant-role selection so the user can choose Yandex Alice if the Yandex app exposes that role.
-- Explains how to assign Voice Assistant to a CMF earbud gesture in Nothing X.
+## Current prototype
+- Vosk offline Russian speech recognition.
+- User starts a microphone foreground service from the visible app; it listens for "Алиса".
+- After the wake phrase, it accepts a command and speaks a Russian response using Android TextToSpeech.
+- Initial commands: open settings/Bluetooth, open Yandex/Telegram/YouTube, open camera, web search, set timer/alarm, media pause/next/previous, tell time.
+- The Russian small model downloads on first activation (~45 MB) and is stored locally.
 
-## Important limitations
-This project does not modify earbud firmware and does not embed or impersonate Yandex Alice. It relies on the official Yandex app installed by the user and Android's supported assistant APIs.
-
-Always-on custom wake-word detection ("Алиса" while the phone is locked or the app is in the background) is NOT implemented in this MVP. Android restricts background microphone use, and Yandex does not provide a public third-party SDK granting unrestricted access to Alice's wake-word engine. The supported hands-free route is the phone's configured assistant plus the earbuds' Voice Assistant gesture, where available.
+## Android limitations and privacy
+- Microphone permission and a persistent foreground-service notification are required.
+- Start listening while the app is visible. Android/MIUI may stop the service because of battery management, force-stop, or reboot. Always-on operation is not guaranteed after force-stop or reboot.
+- Wake phrase detection is performed by Vosk, not Yandex. This is a separate assistant; it does not provide Yandex's proprietary skills or account integration.
+- Speech recognition runs locally after the model download. Audio is not uploaded by this app.
+- Media controls depend on the active music player's media session.
 
 ## Build
-Open this repository in Android Studio with JDK 17 and Android SDK 35, then build the app module.
-
-## Requirements
-- Android 10+ (API 26 minimum in this starter; newer Android recommended)
-- Yandex app with Alice installed and configured
-- CMF Buds Pro 2 paired over Bluetooth
+GitHub Actions runs `gradle assembleDebug` on pushes to main and uploads the debug APK artifact.
