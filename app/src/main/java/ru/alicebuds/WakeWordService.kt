@@ -41,7 +41,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     @Volatile private var lastCommandAt = 0L
     @Volatile private var lastHourlyAnnouncement = ""
     private var musicStartedAt = 0L
-    private var lastMusicOfferAt = 0L
     private var lastMusicCheckAt = 0L
     @Volatile private var waitingForMusicOfferAnswer = false
     @Volatile private var musicOfferDeadline = 0L
@@ -125,6 +124,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     updateNotification("Готов. Скажи «Алиса».")
                 }
                 if (waitingForMusicOfferAnswer && SystemClock.elapsedRealtime() > musicOfferDeadline) {
+                    // Silence is treated exactly like "нет"; the daily offer is already consumed.
                     waitingForMusicOfferAnswer = false
                 }
             }
@@ -558,23 +558,26 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         val now = SystemClock.elapsedRealtime()
         if (now - lastMusicCheckAt < 5000L) return
         lastMusicCheckAt = now
-        val musicActive = try {
-            getSystemService(AudioManager::class.java).isMusicActive
-        } catch (_: Exception) { false }
 
-        if (!musicActive) {
+        // Only count an active Yandex Music media session, not other audio apps.
+        val yandexPlaying = YandexMusicPlayback.isPlaying(this)
+        if (!yandexPlaying) {
             musicStartedAt = 0L
             return
         }
         if (musicStartedAt == 0L) musicStartedAt = now
 
+        val today = java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(java.util.Date())
+        val prefs = getSharedPreferences("alice_buds_preferences", MODE_PRIVATE)
+        if (prefs.getString("music_offer_day", "") == today) return
+
         val listenedFor = now - musicStartedAt
-        val cooldownPassed = lastMusicOfferAt == 0L || now - lastMusicOfferAt >= 90L * 60L * 1000L
-        if (listenedFor >= 45L * 60L * 1000L && cooldownPassed && !waitingForMusicOfferAnswer) {
-            lastMusicOfferAt = now
+        if (listenedFor >= 60L * 60L * 1000L && !waitingForMusicOfferAnswer) {
+            // Save before asking: if the user says nothing, it still counts as today's offer.
+            prefs.edit().putString("music_offer_day", today).apply()
             waitingForMusicOfferAnswer = true
             musicOfferDeadline = now + 15000L
-            speak("Ты уже довольно долго слушаешь музыку. Хочешь интересный факт или короткую новость? Скажи да или нет.")
+            speak("Ты уже больше часа слушаешь Яндекс Музыку. Хочешь интересный факт или короткую новость?")
         }
     }
 
