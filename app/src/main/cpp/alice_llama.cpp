@@ -11,6 +11,7 @@
 static llama_model *g_model = nullptr;
 static llama_context *g_ctx = nullptr;
 static std::string g_model_path;
+static bool g_backend_ready = false;
 
 static void release_model() {
     if (g_ctx) { llama_free(g_ctx); g_ctx = nullptr; }
@@ -22,6 +23,7 @@ static bool ensure_model(const std::string &path) {
     if (g_model && g_ctx && g_model_path == path) return true;
     release_model();
 
+    if (!g_backend_ready) { llama_backend_init(); g_backend_ready = true; }
     auto model_params = llama_model_default_params();
     model_params.n_gpu_layers = 0;
     g_model = llama_model_load_from_file(path.c_str(), model_params);
@@ -59,7 +61,7 @@ Java_ru_alicebuds_LocalAiBridge_generateNative(JNIEnv *env, jobject, jstring mod
         "<|im_start|>assistant\n";
 
     const llama_vocab *vocab = llama_model_get_vocab(g_model);
-    std::vector<llama_token> tokens(prompt.size() + 16);
+    std::vector<llama_token> tokens(prompt.size() + 64);
     const int token_count = llama_tokenize(vocab, prompt.c_str(), (int) prompt.size(),
                                            tokens.data(), (int) tokens.size(), true, true);
     if (token_count <= 0) return env->NewStringUTF("Не получилось обработать вопрос.");
