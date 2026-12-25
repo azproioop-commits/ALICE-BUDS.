@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 
 private val GlassWhite = Color.White.copy(alpha = 0.13f)
 private val GlassBorder = Color.White.copy(alpha = 0.27f)
@@ -216,6 +217,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Color(0xFF090713), surface = Color(0xFF211A35))) {
                 var showCommands by remember { mutableStateOf(false) }
+                var modelDownloadActive by remember { mutableStateOf(false) }
+                var modelDownloaded by remember { mutableLongStateOf(0L) }
+                var modelTotal by remember { mutableLongStateOf(0L) }
                 var update by remember { mutableStateOf<UpdateInfo?>(null) }
                 val ambient = rememberInfiniteTransition(label = "liquid-background")
                 val drift by ambient.animateFloat(
@@ -225,7 +229,14 @@ class MainActivity : ComponentActivity() {
                 )
                 LaunchedEffect(Unit) { update = UpdateChecker.check(this@MainActivity) }
                 LaunchedEffect(Unit) {
-                    localAiReady = LocalAiBridge.isModelReady(this@MainActivity)
+                    while (true) {
+                        localAiReady = LocalAiBridge.isModelReady(this@MainActivity)
+                        val progress = getSharedPreferences(ModelDownloadService.PROGRESS_PREFS, MODE_PRIVATE)
+                        modelDownloadActive = progress.getBoolean("active", false)
+                        modelDownloaded = progress.getLong("downloaded", java.io.File(filesDir, "qwen2.5-1.5b-instruct-q4_k_m.gguf.part").length())
+                        modelTotal = progress.getLong("total", 0L)
+                        delay(1000)
+                    }
                 }
 
                 Box(
@@ -299,26 +310,54 @@ class MainActivity : ComponentActivity() {
                                 Text("Доступно обновление · ${update?.version}", color = Color(0xFFD8C9FF), fontSize = 12.sp)
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        if (localAiReady) {
-                            Text("Локальный ИИ установлен · повторно скачивать не нужно", color = Color(0xFFCBBEFF), fontSize = 12.sp)
-                        } else {
-                            Button(
-                                onClick = {
-                                    try {
-                                        ContextCompat.startForegroundService(
-                                            this@MainActivity,
-                                            Intent(this@MainActivity, ModelDownloadService::class.java)
-                                                .setAction(ModelDownloadService.ACTION_START)
-                                        )
-                                        Toast.makeText(this@MainActivity, "Загрузка ИИ началась. Модель сохранится на телефоне.", Toast.LENGTH_LONG).show()
-                                    } catch (_: Exception) {
-                                        Toast.makeText(this@MainActivity, "Не удалось начать загрузку. Проверь разрешения и интернет.", Toast.LENGTH_LONG).show()
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7040C8))
+                        if (!localAiReady) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(22.dp),
+                                color = Color.White.copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f))
                             ) {
-                                Text("Скачать ИИ один раз · около 1 ГБ")
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("ЛОКАЛЬНЫЙ ИИ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    if (modelDownloadActive) {
+                                        val progress = if (modelTotal > 0L) (modelDownloaded.toFloat() / modelTotal.toFloat()).coerceIn(0f, 1f) else 0f
+                                        Text(
+                                            if (modelTotal > 0L) "Скачано ${modelDownloaded / 1_000_000L} из ${modelTotal / 1_000_000L} МБ"
+                                            else "Скачано ${modelDownloaded / 1_000_000L} МБ",
+                                            color = Color(0xFFE0D5FF), fontSize = 13.sp
+                                        )
+                                        LinearProgressIndicator(
+                                            progress = { progress },
+                                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                                            color = Color(0xFFB99BFF),
+                                            trackColor = Color.White.copy(alpha = 0.15f)
+                                        )
+                                        Text("Загрузка продолжится при выключенном экране. Можно свернуть приложение.", color = Color(0xFFBDB2D5), fontSize = 11.sp)
+                                    } else {
+                                        if (modelDownloaded > 0L) {
+                                            Text("Уже скачано ${modelDownloaded / 1_000_000L} МБ${if (modelTotal > 0L) " из ${modelTotal / 1_000_000L} МБ" else ""}. Продолжим с этого места.", color = Color(0xFFE0D5FF), fontSize = 12.sp)
+                                        } else {
+                                            Text("Один раз скачай модель примерно 1 ГБ. Она останется на телефоне.", color = Color(0xFFBDB2D5), fontSize = 12.sp)
+                                        }
+                                        Button(
+                                            onClick = {
+                                                try {
+                                                    ContextCompat.startForegroundService(
+                                                        this@MainActivity,
+                                                        Intent(this@MainActivity, ModelDownloadService::class.java)
+                                                            .setAction(ModelDownloadService.ACTION_START)
+                                                    )
+                                                } catch (_: Exception) {
+                                                    Toast.makeText(this@MainActivity, "Не удалось начать загрузку. Проверь интернет и разрешения.", Toast.LENGTH_LONG).show()
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7040C8))
+                                        ) {
+                                            Text(if (modelDownloaded > 0L) "Продолжить загрузку" else "Скачать ИИ один раз")
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
