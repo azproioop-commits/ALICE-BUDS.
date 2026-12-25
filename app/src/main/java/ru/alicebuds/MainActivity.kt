@@ -593,6 +593,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun runQuickCommand(command: String) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Сначала разреши доступ к микрофону и запусти Алису", Toast.LENGTH_LONG).show()
+            toggleAssistant()
+            return
+        }
+        startAssistant()
+        ContextCompat.startForegroundService(
+            this,
+            Intent(this, WakeWordService::class.java)
+                .setAction(WakeWordService.ACTION_QUICK_COMMAND)
+                .putExtra(WakeWordService.EXTRA_COMMAND, command)
+        )
+    }
+
     private fun startAssistant() {
         ContextCompat.startForegroundService(
             this,
