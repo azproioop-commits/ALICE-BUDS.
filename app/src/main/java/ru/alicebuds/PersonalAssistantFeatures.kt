@@ -85,7 +85,8 @@ object PersonalAssistantFeatures {
         val unit = match.groupValues[2]
         val millis = amount * if (unit.startsWith("час")) 3_600_000L else 60_000L
         if (amount !in 1..720 || millis > 24L * 60L * 60L * 1000L) return "Напоминание можно поставить максимум на 12 часов вперёд."
-        val task = phrase.substringBefore(match.value).replace(Regex("^(напомни мне|напомни|поставь напоминание)\\s*"), "").trim()
+        var task = phrase.substringBefore(match.value).replace(Regex("^(напомни мне|напомни|поставь напоминание)\\s*"), "").trim()
+        if (task.isBlank()) task = phrase.substringAfter(match.value).trim()
         if (task.isBlank()) return "Что именно нужно напомнить?"
         val id = (System.currentTimeMillis() and 0x7fffffff).toInt()
         val intent = Intent(context, ReminderReceiver::class.java).putExtra("reminder_text", task.take(180))
