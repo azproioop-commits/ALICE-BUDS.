@@ -200,6 +200,48 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         lastCommandAt = now
 
         when {
+            command.startsWith("запомни ") || command.startsWith("запомни, ") -> {
+                val note = command.removePrefix("запомни, ").removePrefix("запомни ").trim()
+                speak(if (note.isNotBlank()) AssistantFeatures.remember(this, note) else "Скажи, что именно запомнить.")
+            }
+            command.contains("что ты помнишь") || command.contains("моя память") -> speak(AssistantFeatures.memorySummary(this))
+            command.startsWith("забудь ") -> speak(AssistantFeatures.forget(this, command.removePrefix("забудь ").trim()))
+            command.startsWith("напомни через ") -> {
+                val match = Regex("напомни через (\\d+)\\s*(минут|минуту|минуты|час|часа|часов)\\s+(.+)").find(command)
+                if (match == null) speak("Скажи, например: напомни через 20 минут позвонить маме.")
+                else {
+                    val amount = match.groupValues[1].toLongOrNull() ?: 0L
+                    val unit = match.groupValues[2]
+                    val delay = amount * if (unit.startsWith("час")) 3600000L else 60000L
+                    speak(AssistantFeatures.scheduleReminder(this, match.groupValues[3], delay))
+                }
+            }
+            command.startsWith("режим ") || command.startsWith("включи режим ") -> {
+                val mode = command.removePrefix("включи режим ").removePrefix("режим ").trim()
+                speak(AssistantFeatures.setMode(this, mode))
+            }
+            command.contains("какой режим") || command.contains("текущий режим") -> speak(AssistantFeatures.currentMode(this))
+            command.startsWith("говори ") || command.startsWith("голос ") -> speak(AssistantFeatures.setVoiceStyle(this, command))
+            command.contains("самодиагностика") || command.contains("проверь себя") || command.contains("диагностика") -> speak(AssistantFeatures.diagnostics(this))
+            command.contains("эквалайзер") || command.contains("настрой звук") || command.contains("звуковые эффекты") -> {
+                speak("Открываю системные настройки звука. Возможность менять эквалайзер Яндекс Музыки зависит от прошивки телефона.")
+                openIntent(Intent("android.settings.SOUND_SETTINGS"), "Не удалось открыть настройки звука")
+            }
+            command.startsWith("включи фонарик") || command.startsWith("выключи фонарик") -> {
+                speak("Управление фонариком зависит от разрешений и доступности камеры. Открою быстрые настройки.")
+                openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Не удалось открыть настройки")
+            }
+            command.contains("открой быстрые настройки") || command.contains("панель быстрых настроек") -> {
+                speak("Открываю системную панель управления.")
+                openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Не удалось открыть настройки")
+            }
+            command.startsWith("построй маршрут до ") || command.startsWith("как добраться до ") || command.startsWith("навигация до ") -> {
+                val destination = command.substringAfter(" до ").trim()
+                if (destination.isNotBlank()) {
+                    speak("Открываю маршрут до $destination")
+                    openIntent(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(destination))), "Не получилось открыть навигацию")
+                }
+            }
             command == "закончи разговор" || command == "всё спасибо" || command == "хватит разговора" -> {
                 waitingForCommand = false
                 speak("Хорошо. Если понадоблюсь, просто скажи «Алиса».")
@@ -224,7 +266,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             command.contains("что ты умеешь") || command.contains("что ты можешь") ||
                 command.contains("какие у тебя функции") || command.contains("что умеешь делать") ||
                 command.contains("расскажи о своих возможностях") -> {
-                speak("Я управляю Яндекс Музыкой, запоминаю музыкальные привычки и могу назвать текущий трек. Переключаю шумоподавление и прозрачность, сообщаю состояние Bluetooth-наушников. По запросу читаю уведомления, рассказываю погоду и новости, составляю ежедневную сводку. Можно продолжать разговор до минуты после последней реплики. Также открываю приложения, ставлю таймеры, помогаю со звонками, сообщениями и маршрутами. Скажи: Алиса, прочитай уведомления; Алиса, мой контекст; или Алиса, ежедневная сводка.")
+                speak("Я управляю Яндекс Музыкой, запоминаю музыкальные привычки и могу назвать текущий трек. Переключаю шумоподавление и прозрачность, сообщаю состояние Bluetooth-наушников. По запросу читаю уведомления, рассказываю погоду и новости, составляю ежедневную сводку. Можно продолжать разговор до минуты после последней реплики. Также веду локальную память по твоей команде, ставлю напоминания, переключаю режимы, проверяю состояние приложения, меняю подачу голоса, открываю системные настройки звука и запускаю навигацию. Скажи: Алиса, прочитай уведомления; Алиса, мой контекст; или Алиса, ежедневная сводка.")
             }
             command.contains("поставь лайк") || command.contains("лайкни песню") ||
                 command.contains("добавь в понравившиеся") || command.contains("добавь в любимые") ||
