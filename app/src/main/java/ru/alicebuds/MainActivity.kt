@@ -16,64 +16,107 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 
+private val GlassWhite = Color.White.copy(alpha = 0.13f)
+private val GlassBorder = Color.White.copy(alpha = 0.27f)
+private val Violet = Color(0xFFB99BFF)
+
 @Composable
 private fun AssistantOrb(isActive: Boolean, onClick: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "assistant-orb")
+    val transition = rememberInfiniteTransition(label = "liquid-orb")
     val pulse by transition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = if (isActive) 1.10f else 1.025f,
-        animationSpec = infiniteRepeatable(tween(if (isActive) 900 else 1900), RepeatMode.Reverse),
+        initialValue = 0.94f, targetValue = if (isActive) 1.09f else 1.035f,
+        animationSpec = infiniteRepeatable(tween(if (isActive) 850 else 1900), RepeatMode.Reverse),
         label = "orb-pulse"
     )
-    val glow by transition.animateFloat(
-        initialValue = 0.16f,
-        targetValue = if (isActive) 0.48f else 0.24f,
-        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
-        label = "orb-glow"
+    val halo by transition.animateFloat(
+        initialValue = 0.12f, targetValue = if (isActive) 0.42f else 0.24f,
+        animationSpec = infiniteRepeatable(tween(1300), RepeatMode.Reverse),
+        label = "orb-halo"
     )
-    Box(Modifier.size(208.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(196.dp).scale(pulse).background(Color(0xFF9D7BFF).copy(alpha = glow), CircleShape))
+    val rotation by transition.animateFloat(
+        initialValue = -18f, targetValue = 18f,
+        animationSpec = infiniteRepeatable(tween(6500), RepeatMode.Reverse),
+        label = "orb-rotation"
+    )
+
+    Box(Modifier.size(250.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(166.dp).background(
-                Brush.linearGradient(listOf(Color(0xFFB99BFF), Color(0xFF7654D8), Color(0xFF42308D))),
+            Modifier.size(228.dp).scale(pulse)
+                .background(Color(0xFF8A4DFF).copy(alpha = halo), CircleShape)
+        )
+        Box(
+            Modifier.size(218.dp).graphicsLayer { rotationZ = rotation }
+                .border(1.5.dp, Brush.sweepGradient(listOf(Color.Transparent, Color(0xFFB58BFF), Color(0xFFFFB8F4), Color.Transparent)), CircleShape)
+        )
+        Box(
+            Modifier.size(184.dp).background(
+                Brush.linearGradient(listOf(Color(0xFFE0C8FF), Color(0xFF8B50FF), Color(0xFF4020A0), Color(0xFFCB75FF))),
                 CircleShape
-            ),
+            ).border(1.5.dp, Color.White.copy(alpha = 0.65f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Box(
-                Modifier.size(142.dp).background(
-                    Brush.linearGradient(listOf(Color(0xFF5E48B2), Color(0xFF30246C))),
+                Modifier.size(158.dp).background(
+                    Brush.linearGradient(listOf(Color(0xFF9B72FF), Color(0xFF5730BD), Color(0xFF26165F))),
                     CircleShape
-                ),
+                ).border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     if (isActive) Icons.Rounded.Mic else Icons.Rounded.MicOff,
-                    contentDescription = null,
+                    contentDescription = if (isActive) "Остановить Алису" else "Запустить Алису",
                     tint = Color.White,
-                    modifier = Modifier.size(54.dp)
+                    modifier = Modifier.size(55.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun GlassCommand(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.weight(1f).height(76.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(28.dp),
+        color = Color.White.copy(alpha = 0.105f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+        shadowElevation = 8.dp
+    ) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp))
+            Text(label, color = Color.White, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -96,9 +139,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFB59AFF), background = Color(0xFF090812), surface = Color(0xFF211A35))) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Color(0xFF090713), surface = Color(0xFF211A35))) {
                 var showCommands by remember { mutableStateOf(false) }
                 var update by remember { mutableStateOf<UpdateInfo?>(null) }
+                val ambient = rememberInfiniteTransition(label = "liquid-background")
+                val drift by ambient.animateFloat(
+                    initialValue = -1f, targetValue = 1f,
+                    animationSpec = infiniteRepeatable(tween(9000), RepeatMode.Reverse),
+                    label = "background-drift"
+                )
                 LaunchedEffect(Unit) { update = UpdateChecker.check(this@MainActivity) }
                 LaunchedEffect(Unit) {
                     try {
@@ -110,48 +159,69 @@ class MainActivity : ComponentActivity() {
 
                 Box(
                     Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(listOf(Color(0xFF30204E), Color(0xFF171329), Color(0xFF090812)))
+                        Brush.verticalGradient(listOf(Color(0xFF24134B), Color(0xFF100D25), Color(0xFF080713)))
                     )
                 ) {
+                    Box(
+                        Modifier.size(310.dp).align(Alignment.TopStart)
+                            .graphicsLayer { translationX = drift * 42.dp.toPx(); translationY = 65.dp.toPx() }
+                            .background(Brush.radialGradient(listOf(Color(0xFF773BDB).copy(alpha = 0.48f), Color.Transparent)), CircleShape)
+                    )
+                    Box(
+                        Modifier.size(300.dp).align(Alignment.BottomEnd)
+                            .graphicsLayer { translationX = -drift * 38.dp.toPx(); translationY = -45.dp.toPx() }
+                            .background(Brush.radialGradient(listOf(Color(0xFF7C35FF).copy(alpha = 0.42f), Color.Transparent)), CircleShape)
+                    )
+
                     Row(
-                        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 22.dp, end = 18.dp, top = 12.dp),
+                        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 20.dp, top = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Алиса", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+                        Text("ALICE BUDS", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Spacer(Modifier.weight(1f))
                         Surface(
-                            modifier = Modifier.size(38.dp).clickable { showCommands = true },
+                            modifier = Modifier.size(48.dp).clickable { showCommands = true },
                             shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.10f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+                            color = GlassWhite,
+                            border = BorderStroke(1.dp, GlassBorder),
+                            shadowElevation = 12.dp
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("!", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Text("!", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
 
                     Column(
-                        Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                        Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 22.dp).padding(bottom = 205.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
                         AssistantOrb(isActive = assistantEnabled) { toggleAssistant() }
-                        Spacer(Modifier.height(25.dp))
+                        Spacer(Modifier.height(4.dp))
+                        Text(if (assistantEnabled) "Алиса" else "Алиса", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(7.dp))
                         Text(
-                            if (assistantEnabled) "Я слушаю" else "Алиса",
-                            color = Color.White,
-                            fontSize = 25.sp,
-                            fontWeight = FontWeight.Medium
+                            if (assistantEnabled) "Я слушаю · скажи «Алиса»" else "Я готова слушать",
+                            color = Color(0xFFD4C8F1), fontSize = 16.sp
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            if (assistantEnabled) "Скажи «Алиса»" else "Нажми, чтобы начать",
-                            color = Color(0xFFC9BCEB),
-                            fontSize = 14.sp
-                        )
+                        Spacer(Modifier.height(17.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf(8.dp, 15.dp, 25.dp, 15.dp, 8.dp).forEachIndexed { index, height ->
+                                val bar by ambient.animateFloat(
+                                    initialValue = 0.65f, targetValue = 1.25f,
+                                    animationSpec = infiniteRepeatable(tween(450 + index * 100), RepeatMode.Reverse),
+                                    label = "sound-wave-$index"
+                                )
+                                Box(
+                                    Modifier.width(4.dp).height(height * bar)
+                                        .clip(CircleShape)
+                                        .background(if (assistantEnabled) Color(0xFFE0B5FF) else Color(0xFF9854FF))
+                                )
+                            }
+                        }
                         if (update != null) {
-                            Spacer(Modifier.height(22.dp))
+                            Spacer(Modifier.height(10.dp))
                             TextButton(
                                 onClick = { update?.downloadUrl?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
                             ) {
@@ -160,18 +230,55 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).navigationBarsPadding()
+                            .padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                        shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp, bottomStart = 30.dp, bottomEnd = 30.dp),
+                        color = Color(0xFFB7A0FF).copy(alpha = 0.15f),
+                        border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.32f)),
+                        shadowElevation = 24.dp
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                            Box(
+                                Modifier.align(Alignment.CenterHorizontally).width(48.dp).height(5.dp)
+                                    .clip(CircleShape).background(Color.White.copy(alpha = 0.58f))
+                            )
+                            Spacer(Modifier.height(17.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("✦", color = Color(0xFFC9A7FF), fontSize = 25.sp)
+                                Spacer(Modifier.width(10.dp))
+                                Text("Быстрые команды", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.weight(1f))
+                                Text("⌃", color = Color.White, fontSize = 26.sp)
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                GlassCommand("Включи музыку", Icons.Rounded.MusicNote) { showCommands = true }
+                                GlassCommand("Шумоподавление", Icons.Rounded.Headphones) { showCommands = true }
+                            }
+                            Spacer(Modifier.height(9.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                GlassCommand("Который час?", Icons.Rounded.AccessTime) { showCommands = true }
+                                GlassCommand("Открой приложение", Icons.Rounded.PlayArrow) { showCommands = true }
+                            }
+                        }
+                    }
+
                     if (showCommands) {
                         ModalBottomSheet(
                             onDismissRequest = { showCommands = false },
-                            containerColor = Color(0xFF171329),
-                            contentColor = Color.White
+                            containerColor = Color(0xFF171329).copy(alpha = 0.97f),
+                            contentColor = Color.White,
+                            dragHandle = {
+                                Box(Modifier.padding(top = 12.dp).width(44.dp).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.45f)))
+                            }
                         ) {
                             Column(
                                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                                     .padding(start = 22.dp, end = 22.dp, bottom = 30.dp)
                             ) {
-                                Text("Команды", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(16.dp))
+                                Text("Команды Алисы", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(18.dp))
                                 CommandSection("🎵 МУЗЫКА",
                                     "«Алиса, включи Яндекс Музыку»\n«Включи плейлист» / «давай музыку»\n«Поставь на паузу» / «продолжи»\n«Следующий трек» / «предыдущий трек»\n«Громче» / «тише» / «выключи звук»\n«Лайкни песню»")
                                 CommandSection("📱 ПРИЛОЖЕНИЯ",
@@ -184,9 +291,7 @@ class MainActivity : ComponentActivity() {
                                     "«Какая погода в…?»\n«Построй маршрут до…»\n«Что такое…?» / «почему…?»\n«Расскажи интересный факт» / «расскажи шутку»")
                                 Text(
                                     "Для активации скажи «Алиса». Некоторые действия требуют интернета или разрешений Android.",
-                                    color = Color(0xFF9F95B8),
-                                    fontSize = 12.sp,
-                                    lineHeight = 18.sp
+                                    color = Color(0xFFB5A9CE), fontSize = 12.sp, lineHeight = 18.sp
                                 )
                                 Spacer(Modifier.height(14.dp))
                             }
@@ -233,7 +338,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ColumnScope.CommandSection(title: String, commands: String) {
-    Text(title, color = Color(0xFFC8B2FF), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    Text(title, color = Color(0xFFD0B9FF), fontWeight = FontWeight.Bold, fontSize = 13.sp)
     Spacer(Modifier.height(6.dp))
     Text(commands, color = Color.White, lineHeight = 22.sp, fontSize = 14.sp)
     Spacer(Modifier.height(16.dp))
