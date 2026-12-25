@@ -78,14 +78,14 @@ private fun AssistantOrb(isActive: Boolean, onClick: () -> Unit) {
         )
         Box(
             Modifier.size(184.dp).background(
-                Brush.linearGradient(listOf(Color(0xFFE0C8FF), Color(0xFF8B50FF), Color(0xFF4020A0), Color(0xFFCB75FF))),
+                Brush.linearGradient(listOf(Color(0xFFFFB8EA), Color(0xFF9A8BFF), Color(0xFF5C9FFF), Color(0xFF8D55E8))),
                 CircleShape
             ).border(1.5.dp, Color.White.copy(alpha = 0.65f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 Modifier.size(158.dp).background(
-                    Brush.linearGradient(listOf(Color(0xFF9B72FF), Color(0xFF5730BD), Color(0xFF26165F))),
+                    Brush.linearGradient(listOf(Color(0xFFB7A5FF), Color(0xFF7056D9), Color(0xFF263B83))),
                     CircleShape
                 ).border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
                 contentAlignment = Alignment.Center
@@ -159,18 +159,18 @@ class MainActivity : ComponentActivity() {
 
                 Box(
                     Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(listOf(Color(0xFF24134B), Color(0xFF100D25), Color(0xFF080713)))
+                        Brush.verticalGradient(listOf(Color(0xFF21154B), Color(0xFF11152E), Color(0xFF080A18)))
                     )
                 ) {
                     Box(
                         Modifier.size(310.dp).align(Alignment.TopStart)
                             .graphicsLayer { translationX = drift * 42.dp.toPx(); translationY = 65.dp.toPx() }
-                            .background(Brush.radialGradient(listOf(Color(0xFF773BDB).copy(alpha = 0.48f), Color.Transparent)), CircleShape)
+                            .background(Brush.radialGradient(listOf(Color(0xFF8A61FF).copy(alpha = 0.52f), Color.Transparent)), CircleShape)
                     )
                     Box(
                         Modifier.size(300.dp).align(Alignment.BottomEnd)
                             .graphicsLayer { translationX = -drift * 38.dp.toPx(); translationY = -45.dp.toPx() }
-                            .background(Brush.radialGradient(listOf(Color(0xFF7C35FF).copy(alpha = 0.42f), Color.Transparent)), CircleShape)
+                            .background(Brush.radialGradient(listOf(Color(0xFF3D9DFF).copy(alpha = 0.34f), Color.Transparent)), CircleShape)
                     )
 
                     Row(
@@ -297,7 +297,7 @@ class MainActivity : ComponentActivity() {
                                     "«Алиса, состояние наушников»\n«Алиса, включи шумоподавление» / «режим прозрачности»\nЗаряд наушников показывается, только если Android передал его в уведомлении.")
                                 CommandSection("💬 РЕЖИМ РАЗГОВОРА",
                                     "После ответа можно продолжать диалог до 60 секунд после последней реплики.\n«Алиса, закончи разговор» — завершить раньше.")
-                                CommandSection("🧠 ДОЛГОВРЕМЕННАЯ ПАМЯТЬ",
+                                CommandSection("🎙 УЗНАВАНИЕ ГОЛОСА",\n                                    "«Алиса, настрой мой голос» — затем произнеси четыре обычные фразы по очереди.\n«Алиса, узнаёшь меня?» — проверить наличие профиля.\n«Алиса, удали мой голос» — удалить профиль. Сравнение выполняется на телефоне; это экспериментальная функция, не защита важных действий.")\n                                CommandSection("🧠 ДОЛГОВРЕМЕННАЯ ПАМЯТЬ",
                                     "«Алиса, запомни, что мой любимый цвет — синий»\n«Алиса, что ты помнишь?»\n«Алиса, забудь [запись]» / «очисти память». Данные хранятся локально на телефоне.")
                                 CommandSection("⏰ УМНЫЕ НАПОМИНАНИЯ",
                                     "«Алиса, напомни мне проверить уроки через 20 минут»\nПоддерживаются интервалы в минутах и часах. Уведомление придёт от ALICE BUDS.")
