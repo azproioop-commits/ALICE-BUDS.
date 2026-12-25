@@ -152,17 +152,16 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         lastCommandAt = now
 
         when {
-            command.startsWith("включи песню ") || command.startsWith("включи трек ") ||
-                command.startsWith("найди песню ") || command.startsWith("найди трек ") ||
-                command.startsWith("поставь песню ") || command.startsWith("поставь трек ") ||
-                (command.startsWith("включи ") && command !in setOf("включи музыку", "включи яндекс музыку")) -> {
-                val query = command.replaceFirst(Regex("^(включи|найди|поставь)\\s+(песню|трек)\\s+"), "").removePrefix("включи ").trim()
-                if (query.isNotBlank()) openMusicSearch(query) else speak("Скажи название песни")
+            command.contains("включи музыку") || command == "музыку" ||
+                command.contains("запусти музыку") || command.contains("включи яндекс музыку") ||
+                command.contains("включи мою музыку") || command.contains("мой плейлист") ||
+                command.contains("моя музыка") || command.contains("включи плейлист") -> {
+                openMyMusic()
             }
-            command.contains("включи музыку") || command == "музыку" || command.contains("запусти музыку") || command.contains("включи яндекс музыку") -> {
-                if (launchFirst("ru.yandex.music")) {
-                    thread { Thread.sleep(1100); sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY) }
-                } else speak("Не нашла приложение Яндекс Музыка")
+            command.startsWith("включи песню ") || command.startsWith("включи трек ") ||
+                command.startsWith("поставь песню ") || command.startsWith("поставь трек ") -> {
+                // Не отправляем пользователя на экран поиска: запускаем его личный плейлист.
+                openMyMusic()
             }
             command == "пауза" || command == "стоп" || command.contains("останови музыку") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
             command == "продолжи" || command == "играй" || command.contains("продолжи музыку") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
@@ -212,18 +211,26 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         updateNotification("Готов. Скажи «Алиса».")
     }
 
-    private fun openMusicSearch(query: String) {
-        val url = "https://music.yandex.ru/search?text=" + Uri.encode(query)
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    private fun openMyMusic() {
+        val playlistUrl = "https://music.yandex.ru/playlists/lk.ae821a38-b31c-46a2-b2cc-7ed38c5a01fb"
+        val playlistIntent = Intent(Intent.ACTION_VIEW, Uri.parse(playlistUrl))
+            .setPackage("ru.yandex.music")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
-            intent.setPackage("ru.yandex.music")
-            startActivity(intent)
+            startActivity(playlistIntent)
+            // Даём приложению время открыть личный плейлист и создать media session.
+            thread {
+                Thread.sleep(2600)
+                sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+            }
         } catch (_: Exception) {
-            try {
-                intent.setPackage(null)
-                startActivity(intent)
-            } catch (_: Exception) {
-                speak("Не получилось открыть поиск Яндекс Музыки")
+            if (launchFirst("ru.yandex.music")) {
+                thread {
+                    Thread.sleep(1800)
+                    sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+                }
+            } else {
+                speak("Не нашла установленное приложение Яндекс Музыка")
             }
         }
     }
@@ -293,11 +300,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
+            // Используем стандартный голос Android, без принудительного выбора другого TTS-голоса.
             tts?.language = Locale("ru", "RU")
-            tts?.setSpeechRate(0.94f)
-            tts?.setPitch(1.02f)
-            val voice = tts?.voices?.filter { it.locale.language == "ru" && !it.isNetworkConnectionRequired }?.maxByOrNull { it.quality }
-            if (voice != null) try { tts?.voice = voice } catch (_: Exception) {}
+            tts?.setSpeechRate(1.0f)
+            tts?.setPitch(1.0f)
         }
     }
 
