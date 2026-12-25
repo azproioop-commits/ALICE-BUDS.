@@ -242,9 +242,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 speak("Управление фонариком зависит от разрешений и доступности камеры. Открою быстрые настройки.")
                 openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Не удалось открыть настройки")
             }
-            command.contains("открой быстрые настройки") || command.contains("панель быстрых настроек") -> {
-                speak("Открываю системную панель управления.")
-                openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Не удалось открыть настройки")
+            command.contains("открой быстрые настройки") || command.contains("панель быстрых настроек") ||
+                command.contains("настройки интернета") || command.contains("мобильный интернет") || command.contains("вай фай") || command.contains("wi-fi") -> {
+                speak("Открываю системную панель подключения. Android оставляет включение и выключение сетей под контролем пользователя.")
+                val panelIntent = if (Build.VERSION.SDK_INT >= 29) Intent(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+                    else Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
+                openIntent(panelIntent, "Не получилось открыть настройки подключения")
             }
             command.startsWith("построй маршрут до ") || command.startsWith("как добраться до ") || command.startsWith("навигация до ") -> {
                 val destination = command.substringAfter(" до ").trim()
