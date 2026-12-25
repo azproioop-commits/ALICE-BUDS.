@@ -336,6 +336,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     }
                 }
             }
+            command.contains("выключи музыку") || command.contains("отключи музыку") ||
+                command.contains("останови музыку") || command.contains("поставь музыку на паузу") ||
+                command.contains("приостанови музыку") || command == "выключи яндекс музыку" ||
+                command == "стоп музыка" -> {
+                sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
+                speak("Ставлю музыку на паузу")
+            }
             command.startsWith("включи песню ") || command.startsWith("включи трек ") ||
                 command.startsWith("поставь песню ") || command.startsWith("поставь трек ") ||
                 command.startsWith("найди песню ") || command.startsWith("найди трек ") ||
@@ -358,8 +365,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 openMyMusic()
             }
             command == "пауза" || command == "стоп" || command == "замолчи музыку" ||
-                command.contains("останови музыку") || command.contains("поставь на паузу") ||
-                command.contains("приостанови") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
+                command.contains("поставь на паузу") || command.contains("приостанови") -> {
+                sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
+                speak("Музыка на паузе")
+            }
             command == "продолжи" || command == "играй" || command == "возобнови" ||
                 command.contains("продолжи музыку") || command.contains("снова включи музыку") ||
                 command.contains("снимай с паузы") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
@@ -478,32 +487,26 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private fun answerQuestion(question: String) {
         thread(name = "AliceBudsAnswer") {
             try {
-                updateNotification(if (LocalAiBridge.isModelReady(this)) "Думаю локально…" else "Ищу краткую справку…")
-                if (LocalAiBridge.isModelReady(this)) {
-                    val localAnswer = LocalAiBridge.answer(this, question)
+                if (!LocalAiBridge.isModelReady(this)) {
+                    speak("Для умных ответов мне нужна локальная модель ИИ. Сейчас она не установлена. Открой раздел ИИ в приложении и загрузи модель. Обычные команды управления телефоном и музыкой продолжают работать.")
+                    updateNotification("ИИ не установлен — команды управления доступны")
+                    return@thread
+                }
+                updateNotification("Думаю локально…")
+                val localAnswer = LocalAiBridge.answer(this, question)
+                if (localAnswer.isBlank()) {
+                    speak("Не получилось сформировать ответ. Попробуй спросить иначе.")
+                } else {
                     speak(localAnswer)
                     waitingForCommand = true
                     commandDeadline = SystemClock.elapsedRealtime() + 60000L
                     updateNotification("Режим разговора активен ещё 60 секунд после последней реплики.")
-                    return@thread
-                }
-                val encoded = java.net.URLEncoder.encode(question, "UTF-8")
-                val search = readJson(URL("https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encoded + "&format=json&utf8=1&srlimit=1"))
-                val item = search.getJSONObject("query").getJSONArray("search").optJSONObject(0)
-                if (item == null) speak("Не нашла краткий ответ. Попробуй задать вопрос иначе.")
-                else {
-                    val id = item.getInt("pageid")
-                    val title = item.optString("title")
-                    val data = readJson(URL("https://ru.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exintro=1&pageids=" + id + "&format=json"))
-                    val extract = data.getJSONObject("query").getJSONObject("pages").getJSONObject(id.toString()).optString("extract")
-                    val clean = extract.replace(Regex("\\s+"), " ").trim().take(650)
-                    speak(if (clean.isNotBlank()) title + ". " + clean else "Нашла статью " + title + ", но краткий ответ недоступен.")
-                    waitingForCommand = true
-                    commandDeadline = SystemClock.elapsedRealtime() + 60000L
                 }
             } catch (_: Exception) {
-                speak("Не получилось получить ответ из интернета. Проверь подключение.")
-            } finally { updateNotification(if (waitingForCommand) "Продолжай разговор…" else "Готов. Скажи «Алиса».") }
+                speak("Не получилось получить ответ от локального ИИ. Проверь, что модель полностью загружена.")
+            } finally {
+                updateNotification(if (waitingForCommand) "Продолжай разговор…" else "Готов. Скажи «Алиса».")
+            }
         }
     }
 
