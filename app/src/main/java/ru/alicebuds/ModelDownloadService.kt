@@ -46,7 +46,7 @@ class ModelDownloadService : Service() {
         if (downloadJob?.isActive != true) {
             downloadJob = serviceScope.launch {
                 try {
-                    val savedMb = java.io.File(filesDir, "qwen2.5-0.5b-instruct-q4_k_m.gguf.part").length() / 1_000_000L
+                    val savedMb = java.io.File(filesDir, "qwen2.5-1.5b-instruct-q4_k_m.gguf.part").length() / 1_000_000L
                     showNotification(if (savedMb > 0) "Продолжаю загрузку · сохранено $savedMb МБ" else "Подготовка загрузки модели…", 0, true)
                     LocalAiBridge.downloadModel(this@ModelDownloadService) { percent ->
                         showNotification("Скачивание локального ИИ · $percent%", percent, true)
@@ -55,7 +55,7 @@ class ModelDownloadService : Service() {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    showNotification("Загрузка прервалась. Скачанная часть сохранена — нажми «Продолжить».", 0, false)
+                    showNotification("Загрузка прервалась: ${e.message ?: "ошибка сети"}. Часть сохранена — можно продолжить.", 0, false)
                 } finally {
                     releaseCpuWakeLock()
                     stopForeground(STOP_FOREGROUND_DETACH)
