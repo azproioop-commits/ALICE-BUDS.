@@ -94,8 +94,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         try {
             val modelDir = File(filesDir, "vosk-model-small-ru-0.22")
             if (!File(modelDir, "am").exists()) {
-                updateNotification("Первый запуск: загружаю модель (около 45 МБ)…")
-                downloadAndUnzip(MODEL_URL, modelDir)
+                updateNotification("Устанавливаю встроенный русский языковой модуль…")
+                installBundledVoskModel(modelDir)
             }
             if (!running) return
             model = Model(modelDir.absolutePath)
@@ -1062,31 +1062,25 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun downloadAndUnzip(url: String, destination: File) {
-        val zipFile = File(cacheDir, "vosk-ru.zip")
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 20000
-        connection.readTimeout = 60000
-        connection.connect()
-        if (connection.responseCode !in 200..299) throw IllegalStateException("Ошибка загрузки модели: HTTP ${connection.responseCode}")
-        BufferedInputStream(connection.inputStream).use { input -> FileOutputStream(zipFile).use { output -> input.copyTo(output) } }
-        connection.disconnect()
+    private fun installBundledVoskModel(destination: File) {
         val temp = File(filesDir, "vosk-unpack").apply { deleteRecursively(); mkdirs() }
-        ZipInputStream(BufferedInputStream(zipFile.inputStream())).use { zip ->
-            var entry = zip.nextEntry
-            while (entry != null) {
-                val out = File(temp, entry.name).canonicalFile
-                if (!out.path.startsWith(temp.canonicalPath + File.separator)) throw SecurityException("Invalid model archive")
-                if (entry.isDirectory) out.mkdirs() else { out.parentFile?.mkdirs(); FileOutputStream(out).use { zip.copyTo(it) } }
-                zip.closeEntry()
-                entry = zip.nextEntry
+        assets.open("vosk-model-small-ru-0.22.zip").use { asset ->
+            ZipInputStream(BufferedInputStream(asset)).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    val out = File(temp, entry.name).canonicalFile
+                    if (!out.path.startsWith(temp.canonicalPath + File.separator)) throw SecurityException("Invalid bundled Vosk archive")
+                    if (entry.isDirectory) out.mkdirs() else { out.parentFile?.mkdirs(); FileOutputStream(out).use { zip.copyTo(it) } }
+                    zip.closeEntry()
+                    entry = zip.nextEntry
+                }
             }
         }
         val nested = temp.listFiles()?.firstOrNull { it.isDirectory } ?: temp
-        if (!nested.renameTo(destination)) { destination.deleteRecursively(); nested.copyRecursively(destination, overwrite = true) }
+        if (destination.exists()) destination.deleteRecursively()
+        if (!nested.renameTo(destination)) nested.copyRecursively(destination, overwrite = true)
         temp.deleteRecursively()
-        zipFile.delete()
-        if (!File(destination, "am").exists()) throw IllegalStateException("В архиве не найдена модель распознавания")
+        if (!File(destination, "am").exists()) { destination.deleteRecursively(); throw IllegalStateException("Встроенный русский языковой модуль повреждён") }
     }
 
     private fun createChannel() {
@@ -1128,7 +1122,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         const val EXTRA_COMMAND = "ru.alicebuds.EXTRA_COMMAND"
         private const val CHANNEL_ID = "alice_buds_voice"
         private const val NOTIFICATION_ID = 412
-        private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip"
         private val QUICK_COMMANDS = setOf("стоп", "пауза", "продолжи", "дальше", "назад", "громче", "тише")
     }
 }
