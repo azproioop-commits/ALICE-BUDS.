@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,6 +79,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFA77BFF), background = Color(0xFF090711), surface = Color(0xFF1B1526))) {
                 var showCommands by remember { mutableStateOf(false) }
+                var update by remember { mutableStateOf<UpdateInfo?>(null) }
+                LaunchedEffect(Unit) { update = UpdateChecker.check(this@MainActivity) }
                 var aiProgress by remember { mutableIntStateOf(-1) }
                 var aiStatus by remember { mutableStateOf(if (LocalAiBridge.isModelReady(this@MainActivity)) "Локальный ИИ готов · работает без интернета" else "Локальный ИИ не загружен · около 491 МБ") }
                 val scope = rememberCoroutineScope()
@@ -86,6 +89,34 @@ class MainActivity : ComponentActivity() {
                         Column(Modifier.fillMaxWidth()) {
                             Text("ALICE BUDS", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
                             Text("VOICE ASSISTANT", color = Color(0xFFB8A9CE), fontSize = 10.sp, letterSpacing = 2.sp)
+                        }
+                        if (update != null) {
+                            Spacer(Modifier.height(16.dp))
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(22.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF211832))
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(42.dp).background(Color(0xFF8F5BE8).copy(alpha = 0.2f), CircleShape), contentAlignment = Alignment.Center) {
+                                            Text("↑", color = Color(0xFFD8BFFF), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Доступно обновление", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                            Text("Версия ${update?.version}", color = Color(0xFFB8A9CE), fontSize = 12.sp)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(12.dp))
+                                    Button(onClick = {
+                                        update?.downloadUrl?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                                    }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(15.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9A69F2))) {
+                                        Text("Скачать обновление", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                         }
                         Spacer(Modifier.height(36.dp))
                         MicPulse(isActive = assistantEnabled)
@@ -158,7 +189,7 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(14.dp))
                         Text("Мягкий сигнал прозвучит, когда я услышу «Алиса». Пульсация показывает, что микрофон активен. Первый запуск скачает модель (~45 МБ); для фоновой работы нужно постоянное уведомление.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
                         Spacer(Modifier.height(16.dp))
-                        Text("ALICE BUDS · 0.10.0", color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
+                        Text("ALICE BUDS · " + BuildConfig.VERSION_NAME, color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
                     }
                     if (showCommands) {
                         ModalBottomSheet(onDismissRequest = { showCommands = false }, containerColor = Color(0xFF17111F), contentColor = Color.White) {
