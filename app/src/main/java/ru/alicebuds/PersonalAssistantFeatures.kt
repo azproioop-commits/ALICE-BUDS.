@@ -115,35 +115,13 @@ object PersonalAssistantFeatures {
         return "Хорошо, напомню: $task через $amount $unitText"
     }
 
-    fun setVoiceStyle(context: Context, command: String): String {
-        val p = prefs(context)
-        return when {
-            command.contains("медлен") || command.contains("спокой") -> {
-                p.edit().putFloat("voice_rate", 0.82f).putFloat("voice_pitch", 1.02f).apply()
-                "Буду говорить медленнее и спокойнее."
-            }
-            command.contains("быстр") || command.contains("энергич") -> {
-                p.edit().putFloat("voice_rate", 1.08f).putFloat("voice_pitch", 1.12f).apply()
-                "Буду говорить быстрее и энергичнее."
-            }
-            command.contains("ниже") -> {
-                p.edit().putFloat("voice_pitch", 0.92f).apply()
-                "Сделала подачу голоса ниже."
-            }
-            command.contains("выше") || command.contains("выразитель") -> {
-                p.edit().putFloat("voice_pitch", 1.18f).apply()
-                "Сделала голос более выразительным."
-            }
-            command.contains("обыч") || command.contains("стандарт") -> {
-                p.edit().putFloat("voice_rate", 0.94f).putFloat("voice_pitch", 1.10f).apply()
-                "Вернула обычную подачу голоса."
-            }
-            else -> "Скажи: говори медленнее, быстрее, ниже, выразительнее или обычно."
+    fun speechPitch(context: Context, mode: String): Float {
+        return when (prefs(context).getString(VOICE_STYLE_KEY, "normal")) {
+            "bright" -> 1.12f
+            "calm" -> 1.02f
+            else -> if (mode == "ночь") 1.0f else 1.10f
         }
     }
-
-    fun voiceRate(context: Context): Float = prefs(context).getFloat("voice_rate", 0.94f).coerceIn(0.75f, 1.25f)
-    fun voicePitch(context: Context): Float = prefs(context).getFloat("voice_pitch", 1.10f).coerceIn(0.8f, 1.3f)
 
     fun toggleNotificationFilter(context: Context, enabled: Boolean): String {
         prefs(context).edit().putBoolean("smart_notification_filter", enabled).apply()
