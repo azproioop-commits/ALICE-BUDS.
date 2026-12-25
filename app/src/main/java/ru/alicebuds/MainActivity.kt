@@ -252,17 +252,7 @@ class MainActivity : ComponentActivity() {
                             Text("в наушниках ♡", color = Color(0xFFCFC3E8), fontSize = 11.sp)
                         }
                         Spacer(Modifier.weight(1f))
-                        Surface(
-                            modifier = Modifier.size(48.dp).clickable { showCommands = true },
-                            shape = CircleShape,
-                            color = GlassWhite,
-                            border = BorderStroke(1.dp, GlassBorder),
-                            shadowElevation = 12.dp
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("!", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
+                        Text("0.21", color = Color(0xFFBCA8E8), fontSize = 12.sp, modifier = Modifier.padding(end = 4.dp))
                     }
 
                     Column(
@@ -270,15 +260,23 @@ class MainActivity : ComponentActivity() {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
+                        Text("Твой умный помощник", color = Color(0xFFCFC3E8), fontSize = 14.sp)
+                        Text("в наушниках ♡", color = Color(0xFFCFC3E8), fontSize = 12.sp)
+                        Spacer(Modifier.height(5.dp))
                         AssistantOrb(isActive = assistantEnabled) { toggleAssistant() }
-                        Spacer(Modifier.height(4.dp))
-                        Text(if (assistantEnabled) "Алиса" else "Алиса", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(7.dp))
-                        Text(
-                            if (assistantEnabled) "Я слушаю · скажи «Алиса»" else "Я готова слушать",
-                            color = Color(0xFFD4C8F1), fontSize = 16.sp
-                        )
-                        Spacer(Modifier.height(17.dp))
+                        Spacer(Modifier.height(2.dp))
+                        Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF39245F).copy(alpha = 0.94f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))) {
+                            Text(if (assistantEnabled) "Привет! Я слушаю тебя ♡" else "Привет! Чем займёмся?", Modifier.padding(horizontal = 23.dp, vertical = 12.dp), color = Color.White, fontSize = 14.sp)
+                        }
+                        Spacer(Modifier.height(9.dp))
+                        Text(if (assistantEnabled) "Скажи «Алиса»" else "Нажми на микрофон, чтобы начать", color = Color(0xFFD4C8F1), fontSize = 13.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Surface(modifier = Modifier.size(62.dp).clickable { toggleAssistant() }, shape = CircleShape, color = Color(0xFF873BEB), border = BorderStroke(1.dp, Color(0xFFE0B5FF)), shadowElevation = 16.dp) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Mic, contentDescription = "Включить Алису", tint = Color.White, modifier = Modifier.size(29.dp))
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                             listOf(8.dp, 15.dp, 25.dp, 15.dp, 8.dp).forEachIndexed { index, height ->
                                 val bar by ambient.animateFloat(
@@ -370,31 +368,51 @@ class MainActivity : ComponentActivity() {
                         Text(selectedTab, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                                 when (selectedTab) {
                                     "Музыка" -> {
-                                        Text("Управляй музыкой быстрыми действиями.", color = Color(0xFFCFC3E8), fontSize = 14.sp)
-                                        listOf(
-                                            "Включить Яндекс Музыку" to "включи яндекс музыку",
+                                        Text("Музыка", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                        Text("Управление воспроизведением", color = Color(0xFFCFC3E8), fontSize = 13.sp)
+                                        val musicActions = listOf(
+                                            "Яндекс Музыка" to "включи яндекс музыку",
                                             "Пауза" to "пауза",
                                             "Следующий трек" to "дальше",
                                             "Предыдущий трек" to "назад",
                                             "Громче" to "громче",
                                             "Тише" to "тише"
-                                        ).forEach { (label, command) ->
-                                            Surface(
-                                                modifier = Modifier.fillMaxWidth().clickable { runQuickCommand(command) },
-                                                shape = RoundedCornerShape(18.dp),
-                                                color = Color(0xFF39245F),
-                                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
-                                            ) {
-                                                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color(0xFFD8B6FF))
-                                                    Spacer(Modifier.width(12.dp))
-                                                    Text(label, color = Color.White, fontSize = 15.sp)
+                                        )
+                                        musicActions.chunked(2).forEach { pair ->
+                                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                pair.forEach { (label, command) ->
+                                                    Surface(modifier = Modifier.weight(1f).height(72.dp).clickable { runQuickCommand(command) }, shape = RoundedCornerShape(20.dp), color = Color(0xFF30204F), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f))) {
+                                                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                                                            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color(0xFFD8B6FF), modifier = Modifier.size(21.dp))
+                                                            Spacer(Modifier.height(5.dp))
+                                                            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                                        }
+                                                    }
                                                 }
+                                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                                             }
                                         }
                                     }
                                     "Игры" -> {
-                                        Text("Игровой раздел ещё не подключён. Здесь не будут отображаться кнопки, которые ничего не делают.", color = Color(0xFFCFC3E8), fontSize = 14.sp, lineHeight = 21.sp)
+                                        var cells by remember { mutableStateOf(List(9) { "" }) }
+                                        var xTurn by remember { mutableStateOf(true) }
+                                        val lines = listOf(listOf(0,1,2), listOf(3,4,5), listOf(6,7,8), listOf(0,3,6), listOf(1,4,7), listOf(2,5,8), listOf(0,4,8), listOf(2,4,6))
+                                        val winner = lines.firstNotNullOfOrNull { line -> cells[line[0]].takeIf { it.isNotEmpty() && it == cells[line[1]] && it == cells[line[2]] } }
+                                        Text("Мини-игры", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                        Text(winner?.let { "Победил $it" } ?: if (cells.all { it.isNotEmpty() }) "Ничья" else "Ход: ${if (xTurn) "X" else "O"}", color = Color(0xFFCFC3E8), fontSize = 14.sp)
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            (0..2).forEach { row ->
+                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    (0..2).forEach { col ->
+                                                        val index = row * 3 + col
+                                                        Surface(modifier = Modifier.weight(1f).aspectRatio(1f).clickable(enabled = cells[index].isEmpty() && winner == null && cells.any { it.isEmpty() }) { cells = cells.toMutableList().also { it[index] = if (xTurn) "X" else "O" }; xTurn = !xTurn }, shape = RoundedCornerShape(16.dp), color = Color(0xFF30204F), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))) {
+                                                            Box(contentAlignment = Alignment.Center) { Text(cells[index], color = Color(0xFFE0B5FF), fontSize = 32.sp, fontWeight = FontWeight.Bold) }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        TextButton(onClick = { cells = List(9) { "" }; xTurn = true }) { Text("Новая игра", color = Color(0xFFD8B6FF)) }
                                     }
                                     "Ещё" -> {
                                         Text("Настройки помощника и функции ALICE BUDS", color = Color(0xFFCFC3E8), fontSize = 14.sp)
