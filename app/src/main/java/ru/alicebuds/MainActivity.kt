@@ -299,56 +299,7 @@ class MainActivity : ComponentActivity() {
                                 Text("Доступно обновление · ${update?.version}", color = Color(0xFFD8C9FF), fontSize = 12.sp)
                             }
                         }
-                        if (!localAiReady && selectedTab == "Ещё") {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(22.dp),
-                                color = Color.White.copy(alpha = 0.10f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f))
-                            ) {
-                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("ЛОКАЛЬНЫЙ ИИ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    if (modelDownloadActive) {
-                                        val progress = if (modelTotal > 0L) (modelDownloaded.toFloat() / modelTotal.toFloat()).coerceIn(0f, 1f) else 0f
-                                        Text(
-                                            if (modelTotal > 0L) "Скачано ${modelDownloaded / 1_000_000L} из ${modelTotal / 1_000_000L} МБ"
-                                            else "Скачано ${modelDownloaded / 1_000_000L} МБ",
-                                            color = Color(0xFFE0D5FF), fontSize = 13.sp
-                                        )
-                                        LinearProgressIndicator(
-                                            progress = { progress },
-                                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
-                                            color = Color(0xFFB99BFF),
-                                            trackColor = Color.White.copy(alpha = 0.15f)
-                                        )
-                                        Text("Загрузка продолжится при выключенном экране. Можно свернуть приложение.", color = Color(0xFFBDB2D5), fontSize = 11.sp)
-                                    } else {
-                                        if (modelDownloaded > 0L) {
-                                            Text("Уже скачано ${modelDownloaded / 1_000_000L} МБ${if (modelTotal > 0L) " из ${modelTotal / 1_000_000L} МБ" else ""}. Продолжим с этого места.", color = Color(0xFFE0D5FF), fontSize = 12.sp)
-                                        } else {
-                                            Text("Один раз скачай модель примерно 1 ГБ. Она останется на телефоне.", color = Color(0xFFBDB2D5), fontSize = 12.sp)
-                                        }
-                                        Button(
-                                            onClick = {
-                                                try {
-                                                    ContextCompat.startForegroundService(
-                                                        this@MainActivity,
-                                                        Intent(this@MainActivity, ModelDownloadService::class.java)
-                                                            .setAction(ModelDownloadService.ACTION_START)
-                                                    )
-                                                } catch (_: Exception) {
-                                                    Toast.makeText(this@MainActivity, "Не удалось начать загрузку. Проверь интернет и разрешения.", Toast.LENGTH_LONG).show()
-                                                }
-                                            },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7040C8))
-                                        ) {
-                                            Text(if (modelDownloaded > 0L) "Продолжить загрузку" else "Скачать ИИ один раз")
-                                        }
-                                    }
-                                }
-                            }
-                        }
+
                     }
 
                     if (selectedTab != "Главная") {
