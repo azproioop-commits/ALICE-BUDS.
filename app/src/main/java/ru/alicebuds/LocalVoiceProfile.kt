@@ -80,3 +80,58 @@ object LocalVoiceProfile {
         }
         // Experimental threshold; this must not be used as authentication for sensitive actions.
         return best >= 0.90f
+
+
+    /**
+     * Extract a compact normalized spectral fingerprint from 16 kHz mono PCM16.
+     * This is intentionally lightweight; it is a rough experiment, not biometric authentication.
+     */
+    private fun extractFeatures(pcm: ByteArray): FloatArray? {
+        val sampleCount = pcm.size / 2
+        if (sampleCount < 6400) return null
+        val samples = FloatArray(sampleCount) { index ->
+            val lo = pcm[index * 2].toInt() and 0xff
+            val hi = pcm[index * 2 + 1].toInt()
+            ((hi shl 8) or lo).toShort().toFloat() / 32768f
+        }
+        val frameSize = 512
+        val hop = 256
+        val bins = 32
+        val energy = FloatArray(bins)
+        var frames = 0
+        var offset = 0
+        while (offset + frameSize <= samples.size) {
+            var frameEnergy = 0f
+            for (i in 0 until frameSize) frameEnergy += samples[offset + i] * samples[offset + i]
+            if (frameEnergy / frameSize > 0.000015f) {
+                for (band in 0 until bins) {
+                    val frequency = 90.0 + band * (3900.0 / (bins - 1))
+                    val omega = 2.0 * PI * frequency / 16000.0
+                    val coeff = 2.0 * cos(omega)
+                    var q0: Double
+                    var q1 = 0.0
+                    var q2 = 0.0
+                    for (i in 0 until frameSize) {
+                        val window = 0.5 - 0.5 * cos(2.0 * PI * i / (frameSize - 1))
+                        q0 = samples[offset + i] * window + coeff * q1 - q2
+                        q2 = q1
+                        q1 = q0
+                    }
+                    val power = (q1 * q1 + q2 * q2 - coeff * q1 * q2).coerceAtLeast(1e-12)
+                    energy[band] += ln(power).toFloat()
+                }
+                frames++
+            }
+            offset += hop
+        }
+        if (frames == 0) return null
+        var norm = 0.0
+        for (i in energy.indices) {
+            energy[i] /= frames
+            norm += energy[i] * energy[i]
+        }
+        val magnitude = sqrt(norm).toFloat()
+        if (magnitude < 1e-6f) return null
+        return FloatArray(bins) { energy[it] / magnitude }
+    }
+}
