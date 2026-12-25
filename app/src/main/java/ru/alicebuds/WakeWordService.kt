@@ -14,6 +14,7 @@ import android.media.AudioRecord
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.media.MediaRecorder
+import android.location.LocationManager
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
@@ -361,33 +362,55 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         thread(name = "AliceBudsWeather") {
             try {
                 updateNotification("Уточняю погоду…")
+                val locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
+                val locationName: String
+                val lat: Double
+                val lon: Double
                 if (city.isBlank()) {
-                    speak("Назови город, например: погода в Москве.")
-                    return@thread
-                }
-                val place = city
-                val encoded = java.net.URLEncoder.encode(place, "UTF-8")
-                val geo = readJson(URL("https://geocoding-api.open-meteo.com/v1/search?name=" + encoded + "&count=1&language=ru&format=json"))
-                val location = geo.optJSONArray("results")?.optJSONObject(0)
-                if (location == null) speak("Не нашла город. Скажи, например, погода в Москве.")
-                else {
-                    val lat = location.getDouble("latitude")
-                    val lon = location.getDouble("longitude")
-                    val data = readJson(URL("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto"))
-                    val current = data.getJSONObject("current")
-                    val temp = current.optDouble("temperature_2m").toInt()
-                    val feels = current.optDouble("apparent_temperature").toInt()
-                    val humidity = current.optInt("relative_humidity_2m")
-                    val wind = current.optDouble("wind_speed_10m").toInt()
-                    val code = current.optInt("weather_code")
-                    val sky = when (code) {
-                        0 -> "ясно"; 1, 2 -> "малооблачно"; 3 -> "пасмурно"
-                        45, 48 -> "туман"; in 51..57 -> "морось"
-                        in 61..67, in 80..82 -> "дождь"; in 71..77, in 85..86 -> "снег"
-                        in 95..99 -> "гроза"; else -> "переменная погода"
+                    val hasFine = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    val hasCoarse = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    if (!hasFine && !hasCoarse) {
+                        speak("Чтобы узнать погоду здесь, разреши доступ к местоположению в настройках приложения.")
+                        return@thread
                     }
-                    speak("Погода в городе " + location.optString("name", place) + ": " + sky + ", " + temp + " градусов, ощущается как " + feels + ", влажность " + humidity + " процентов, ветер " + wind + " километров в час.")
+                    val last = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+                        .asSequence().filter { try { locationManager.isProviderEnabled(it) } catch (_: Exception) { false } }
+                        .mapNotNull { provider -> try { locationManager.getLastKnownLocation(provider) } catch (_: SecurityException) { null } }
+                        .maxByOrNull { it.time }
+                    if (last == null) {
+                        speak("Не удалось определить местоположение. Включи геолокацию и попробуй ещё раз.")
+                        return@thread
+                    }
+                    lat = last.latitude
+                    lon = last.longitude
+                    locationName = "твоём текущем месте"
+                } else {
+                    val place = city
+                    val encoded = java.net.URLEncoder.encode(place, "UTF-8")
+                    val geo = readJson(URL("https://geocoding-api.open-meteo.com/v1/search?name=" + encoded + "&count=1&language=ru&format=json"))
+                    val found = geo.optJSONArray("results")?.optJSONObject(0)
+                    if (found == null) {
+                        speak("Не нашла такой город. Попробуй назвать его ещё раз.")
+                        return@thread
+                    }
+                    lat = found.getDouble("latitude")
+                    lon = found.getDouble("longitude")
+                    locationName = found.optString("name", place)
                 }
+                val data = readJson(URL("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto"))
+                val current = data.getJSONObject("current")
+                val temp = current.optDouble("temperature_2m").toInt()
+                val feels = current.optDouble("apparent_temperature").toInt()
+                val humidity = current.optInt("relative_humidity_2m")
+                val wind = current.optDouble("wind_speed_10m").toInt()
+                val code = current.optInt("weather_code")
+                val sky = when (code) {
+                    0 -> "ясно"; 1, 2 -> "малооблачно"; 3 -> "пасмурно"
+                    45, 48 -> "туман"; in 51..57 -> "морось"
+                    in 61..67, in 80..82 -> "дождь"; in 71..77, in 85..86 -> "снег"
+                    in 95..99 -> "гроза"; else -> "переменная погода"
+                }
+                speak("Погода в " + locationName + ": " + sky + ", " + temp + " градусов, ощущается как " + feels + ", влажность " + humidity + " процентов, ветер " + wind + " километров в час.")
             } catch (_: Exception) {
                 speak("Не получилось получить погоду. Проверь подключение к интернету.")
             } finally { updateNotification("Готов. Скажи «Алиса».") }
