@@ -461,8 +461,17 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             return
         }
         try {
-            val wanted = requestedName.lowercase(Locale("ru"))
+            val rawWanted = requestedName.lowercase(Locale("ru"))
                 .replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
+            val wanted = when (rawWanted) {
+                "маме" -> "мама"
+                "папе" -> "папа"
+                "бабушке" -> "бабушка"
+                "дедушке" -> "дедушка"
+                "брату" -> "брат"
+                "сестре" -> "сестра"
+                else -> rawWanted
+            }
             val cursor = contentResolver.query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                 arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
