@@ -55,10 +55,13 @@ Java_ru_alicebuds_LocalAiBridge_generateNative(JNIEnv *env, jobject, jstring mod
     }
 
     const std::string prompt =
-        "<|im_start|>system\nТы голосовой помощник ALICE BUDS. Отвечай по-русски, понятно и естественно. "
-        "Будь кратким: обычно 2–5 предложений. Если не знаешь ответ, честно скажи об этом.<|im_end|>\n"
-        "<|im_start|>user\n" + user_question + "<|im_end|>\n"
-        "<|im_start|>assistant\n";
+        "<|im_start|>system\\nТы голосовой собеседник ALICE BUDS. Общайся по-русски естественно, дружелюбно и живо. "
+        "Поддерживай свободный разговор, учитывай предыдущие реплики в истории, отвечай на уточнения и задавай уместные встречные вопросы. "
+        "Не ограничивайся командами. Обычно отвечай голосовыми фразами по 2–5 предложений. "
+        "Если не знаешь ответ, честно скажи об этом. Не утверждай, что выполнил действие на телефоне, если этого не было. "
+        "Не выдумывай факты и текущую информацию.<|im_end|>\\n"
+        + user_question
+        + "<|im_start|>assistant\\n";
 
     const llama_vocab *vocab = llama_model_get_vocab(g_model);
     std::vector<llama_token> tokens(prompt.size() + 64);
