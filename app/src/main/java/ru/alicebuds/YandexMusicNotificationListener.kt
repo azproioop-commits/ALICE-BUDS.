@@ -30,7 +30,7 @@ class YandexMusicNotificationListener : NotificationListenerService() {
 
         synchronized(lock) {
             val value = listOf(appName, title, body).filter { it.isNotBlank() }.joinToString(": ")
-            if (!AssistantFeatures.shouldFilterNotification(this@YandexMusicNotificationListener, value) && recent.none { it == value }) recent.addLast(value)
+            if (!PersonalAssistantFeatures.shouldFilterNotification(this@YandexMusicNotificationListener, value) && recent.none { it == value }) recent.addLast(value)
             while (recent.size > 12) recent.removeFirst()
 
             val combined = (title + " " + body + " " + appName).lowercase(Locale.ROOT)
