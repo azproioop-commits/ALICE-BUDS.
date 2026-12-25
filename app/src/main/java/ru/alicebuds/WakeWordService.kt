@@ -220,9 +220,29 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 getSystemService(AudioManager::class.java).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI)
             command.contains("включи звук") || command.contains("верни звук") || command == "анмут" ->
                 getSystemService(AudioManager::class.java).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, AudioManager.FLAG_SHOW_UI)
-            command.contains("включи шумоподавление") || command.contains("выключи шумоподавление") || command.contains("режим прозрачности") -> {
-                if (!launchFirst("com.nothing.smartcenter")) speak("Не нашла Nothing X")
-                else speak("Открыла Nothing X. Переключение режима зависит от поддержки приложения наушников.")
+            command.contains("режим прозрачности") || command.contains("включи прозрачность") -> {
+                try { speak(CmfBudsPro2Anc.setMode("transparency")) }
+                catch (e: Exception) { speak(e.message ?: "Не получилось переключить режим наушников") }
+            }
+            command.contains("адаптивное шумоподавление") || command.contains("адаптивный режим") -> {
+                try { speak(CmfBudsPro2Anc.setMode("adaptive")) }
+                catch (e: Exception) { speak(e.message ?: "Не получилось переключить режим наушников") }
+            }
+            command.contains("среднее шумоподавление") || command.contains("средний уровень шумоподавления") -> {
+                try { speak(CmfBudsPro2Anc.setMode("mid")) }
+                catch (e: Exception) { speak(e.message ?: "Не получилось переключить режим наушников") }
+            }
+            command.contains("низкое шумоподавление") || command.contains("низкий уровень шумоподавления") -> {
+                try { speak(CmfBudsPro2Anc.setMode("low")) }
+                catch (e: Exception) { speak(e.message ?: "Не получилось переключить режим наушников") }
+            }
+            command.contains("выключи шумоподавление") || command.contains("отключи шумоподавление") -> {
+                try { speak(CmfBudsPro2Anc.setMode("off")) }
+                catch (e: Exception) { speak(e.message ?: "Не получилось переключить режим наушников") }
+            }
+            command.contains("включи шумоподавление") || command.contains("максимальное шумоподавление") || command.contains("сильное шумоподавление") -> {
+                try { speak(CmfBudsPro2Anc.setMode("high")) }
+                catch (e: Exception) { speak(e.message ?: "Не получилось переключить режим наушников") }
             }
             command.contains("поставь таймер") || command.startsWith("таймер") -> {
                 val minutes = Regex("(\\d+)").find(command)?.value?.toIntOrNull() ?: 5
