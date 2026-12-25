@@ -5,6 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.app.role.RoleManager
+import android.provider.Settings
+import android.widget.Toast
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -203,6 +206,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleAssistantLaunch(intent)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Color(0xFF090713), surface = Color(0xFF211A35))) {
                 var showCommands by remember { mutableStateOf(false) }
@@ -380,6 +384,18 @@ class MainActivity : ComponentActivity() {
                                     "«Алиса, режим работа / отдых / прогулка / ночь / обычный»\n«Алиса, говори медленнее / быстрее / ниже / обычно»\n«Алиса, включи умный фильтр уведомлений»")
                                 CommandSection("🛠️ УПРАВЛЕНИЕ И ДИАГНОСТИКА",
                                     "«Алиса, самодиагностика»\n«Алиса, открой настройки звука / эквалайзер»\n«Алиса, построй маршрут до ...»\nЭквалайзер открывает системные настройки; доступ к звуку других приложений зависит от Android и плеера.")
+                                Button(
+                                    onClick = { requestAssistantRole() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7040C8))
+                                ) {
+                                    Text("Сделать ALICE BUDS помощником Android")
+                                }
+                                Text(
+                                    "После назначения вызов системного помощника сможет открывать Алису. Привязка боковой кнопки зависит от настроек HyperOS.",
+                                    color = Color(0xFFB5A9CE), fontSize = 12.sp, lineHeight = 18.sp
+                                )
+                                Spacer(Modifier.height(10.dp))
                                 Text(
                                     "Для активации скажи «Алиса». Некоторые действия требуют интернета или разрешений Android.",
                                     color = Color(0xFFB5A9CE), fontSize = 12.sp, lineHeight = 18.sp
@@ -390,6 +406,45 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAssistantLaunch(intent)
+    }
+
+    private fun handleAssistantLaunch(source: Intent?) {
+        if (source?.getBooleanExtra(EXTRA_ASSISTANT_LAUNCH, false) != true) return
+        source.removeExtra(EXTRA_ASSISTANT_LAUNCH)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startAssistant()
+            assistantEnabled = true
+        } else {
+            pendingStart = true
+            val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+            permissionLauncher.launch(permissions.toTypedArray())
+        }
+    }
+
+    private fun requestAssistantRole() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = getSystemService(RoleManager::class.java)
+            if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                if (roleManager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+                    Toast.makeText(this, "ALICE BUDS уже выбрана помощником Android", Toast.LENGTH_LONG).show()
+                } else {
+                    startActivityForResult(roleManager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), 704)
+                }
+                return
+            }
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Открой настройки приложений по умолчанию и выбери цифрового помощника", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -426,6 +481,10 @@ class MainActivity : ComponentActivity() {
             this,
             Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_START)
         )
+    }
+
+    companion object {
+        const val EXTRA_ASSISTANT_LAUNCH = "ru.alicebuds.EXTRA_ASSISTANT_LAUNCH"
     }
 }
 
