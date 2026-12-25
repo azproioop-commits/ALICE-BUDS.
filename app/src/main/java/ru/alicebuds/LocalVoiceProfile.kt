@@ -5,15 +5,9 @@ import org.json.JSONArray
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.ln
-import kotlin.math.log10
-import kotlin.math.max
 import kotlin.math.sqrt
 
-/**
- * Experimental on-device speaker profile.
- * This is a lightweight acoustic fingerprint, not a security-grade biometric.
- * It never records or uploads audio: only a compact feature vector is stored.
- */
+/** Experimental local acoustic profile; not secure biometric authentication. */
 object LocalVoiceProfile {
     private const val PREFS = "alice_voice_profile"
     private const val KEY_PROFILE = "profile_v1"
@@ -23,17 +17,9 @@ object LocalVoiceProfile {
 
     enum class EnrollmentResult { NOT_ENROLLING, COLLECTED, COMPLETE, INVALID }
 
-    @Synchronized
-    fun startEnrollment() {
-        pending.clear()
-        enrolling = true
-    }
-
+    @Synchronized fun startEnrollment() { pending.clear(); enrolling = true }
     fun isEnrolling(): Boolean = enrolling
-
-    @Synchronized
-    fun enrollmentCount(): Int = pending.size
-
+    @Synchronized fun enrollmentCount(): Int = pending.size
     fun hasProfile(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(KEY_PROFILE)
 
@@ -49,20 +35,23 @@ object LocalVoiceProfile {
             vector.forEach { item.put(it.toDouble()) }
             profiles.put(item)
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_PROFILE, profiles.toString()).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_PROFILE, profiles.toString()).apply()
         pending.clear()
         enrolling = false
         return EnrollmentResult.COMPLETE
     }
 
+    @Synchronized
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_PROFILE).apply()
-        synchronized(this) { pending.clear(); enrolling = false }
+        pending.clear()
+        enrolling = false
     }
 
     fun isLikelyOwner(context: Context, pcm: ByteArray): Boolean {
-        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PROFILE, null) ?: return true
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_PROFILE, null) ?: return true
         val references = try {
             val profiles = JSONArray(saved)
             (0 until profiles.length()).map { index ->
@@ -78,47 +67,41 @@ object LocalVoiceProfile {
             for (i in reference.indices) dot += reference[i] * current[i]
             if (dot > best) best = dot
         }
-        // Experimental threshold; this must not be used as authentication for sensitive actions.
         return best >= 0.90f
+    }
 
-
-    /**
-     * Extract a compact normalized spectral fingerprint from 16 kHz mono PCM16.
-     * This is intentionally lightweight; it is a rough experiment, not biometric authentication.
-     */
+    // Lightweight spectral fingerprint for 16 kHz mono PCM16.
     private fun extractFeatures(pcm: ByteArray): FloatArray? {
         val sampleCount = pcm.size / 2
         if (sampleCount < 6400) return null
         val samples = FloatArray(sampleCount) { index ->
-            val lo = pcm[index * 2].toInt() and 0xff
-            val hi = pcm[index * 2 + 1].toInt()
-            ((hi shl 8) or lo).toShort().toFloat() / 32768f
+            val low = pcm[index * 2].toInt() and 0xff
+            val high = pcm[index * 2 + 1].toInt()
+            ((high shl 8) or low).toShort().toFloat() / 32768f
         }
         val frameSize = 512
         val hop = 256
-        val bins = 32
-        val energy = FloatArray(bins)
+        val bands = 24
+        val sums = FloatArray(bands)
         var frames = 0
         var offset = 0
         while (offset + frameSize <= samples.size) {
             var frameEnergy = 0f
             for (i in 0 until frameSize) frameEnergy += samples[offset + i] * samples[offset + i]
             if (frameEnergy / frameSize > 0.000015f) {
-                for (band in 0 until bins) {
-                    val frequency = 90.0 + band * (3900.0 / (bins - 1))
-                    val omega = 2.0 * PI * frequency / 16000.0
-                    val coeff = 2.0 * cos(omega)
-                    var q0: Double
+                for (band in 0 until bands) {
+                    val frequency = 100.0 + band * (3800.0 / (bands - 1))
+                    val coefficient = 2.0 * cos(2.0 * PI * frequency / 16000.0)
                     var q1 = 0.0
                     var q2 = 0.0
                     for (i in 0 until frameSize) {
                         val window = 0.5 - 0.5 * cos(2.0 * PI * i / (frameSize - 1))
-                        q0 = samples[offset + i] * window + coeff * q1 - q2
+                        val q0 = samples[offset + i] * window + coefficient * q1 - q2
                         q2 = q1
                         q1 = q0
                     }
-                    val power = (q1 * q1 + q2 * q2 - coeff * q1 * q2).coerceAtLeast(1e-12)
-                    energy[band] += ln(power).toFloat()
+                    val power = (q1 * q1 + q2 * q2 - coefficient * q1 * q2).coerceAtLeast(1e-12)
+                    sums[band] += ln(power).toFloat()
                 }
                 frames++
             }
@@ -126,12 +109,12 @@ object LocalVoiceProfile {
         }
         if (frames == 0) return null
         var norm = 0.0
-        for (i in energy.indices) {
-            energy[i] /= frames
-            norm += energy[i] * energy[i]
+        for (i in sums.indices) {
+            sums[i] /= frames
+            norm += sums[i] * sums[i]
         }
         val magnitude = sqrt(norm).toFloat()
         if (magnitude < 1e-6f) return null
-        return FloatArray(bins) { energy[it] / magnitude }
+        return FloatArray(bands) { sums[it] / magnitude }
     }
 }
