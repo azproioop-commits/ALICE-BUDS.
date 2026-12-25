@@ -178,17 +178,21 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     }
                 }
             }
+            command.startsWith("включи песню ") || command.startsWith("включи трек ") ||
+                command.startsWith("поставь песню ") || command.startsWith("поставь трек ") ||
+                command.startsWith("найди песню ") || command.startsWith("найди трек ") ||
+                command.startsWith("включи ") && (command.contains(" — ") || command.contains(" - ")) -> {
+                val query = command.removePrefix("включи песню ").removePrefix("включи трек ")
+                    .removePrefix("поставь песню ").removePrefix("поставь трек ")
+                    .removePrefix("найди песню ").removePrefix("найди трек ").trim()
+                if (query.isNotBlank()) playYandexTrack(query) else speak("Назови исполнителя и песню")
+            }
             command.contains("включи музыку") || command == "музыку" || command.contains("поставь музыку") ||
                 command.contains("запусти музыку") || command.contains("вруби музыку") ||
                 command.contains("включи яндекс музыку") || command.contains("включи мою музыку") ||
                 command.contains("мой плейлист") || command.contains("моя музыка") ||
                 command.contains("включи плейлист") || command.contains("хочу послушать музыку") ||
                 command.contains("давай музыку") || command.contains("музыкальный режим") -> {
-                openMyMusic()
-            }
-            command.startsWith("включи песню ") || command.startsWith("включи трек ") ||
-                command.startsWith("поставь песню ") || command.startsWith("поставь трек ") -> {
-                // Не отправляем пользователя на экран поиска: запускаем его личный плейлист.
                 openMyMusic()
             }
             command == "пауза" || command == "стоп" || command == "замолчи музыку" ||
@@ -367,6 +371,79 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP error")
             JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
         } finally { connection.disconnect() }
+    }
+
+    private fun playYandexTrack(query: String) {
+        speak("Ищу в Яндекс Музыке: $query")
+        thread(name = "AliceYandexMusicSearch") {
+            var connection: HttpURLConnection? = null
+            try {
+                val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+                val url = URL("https://api.music.yandex.net/search?text=$encoded&type=track&page=0")
+                connection = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 12000
+                    readTimeout = 15000
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", "YandexMusicAndroid/24023621")
+                }
+                if (connection.responseCode !in 200..299) throw IllegalStateException("search http ${connection.responseCode}")
+                val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val root = JSONObject(body)
+                val result = root.optJSONObject("result") ?: root
+                val tracks = result.optJSONObject("tracks")
+                val results = tracks?.optJSONArray("results")
+                if (results == null || results.length() == 0) {
+                    speak("Не нашла такую песню в Яндекс Музыке")
+                    return@thread
+                }
+                val normalizedQuery = query.lowercase(Locale("ru")).replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
+                var selected: JSONObject? = null
+                for (i in 0 until results.length()) {
+                    val item = results.optJSONObject(i) ?: continue
+                    val title = item.optString("title", "")
+                    val artists = item.optJSONArray("artists")
+                    val artistName = if (artists != null && artists.length() > 0) artists.optJSONObject(0)?.optString("name", "") ?: "" else ""
+                    val candidate = "$artistName $title".lowercase(Locale("ru"))
+                        .replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
+                    if (candidate == normalizedQuery || normalizedQuery.contains(candidate) || candidate.contains(normalizedQuery)) {
+                        selected = item
+                        break
+                    }
+                }
+                if (selected == null) selected = results.optJSONObject(0)
+                val track = selected ?: run {
+                    speak("Не получилось выбрать песню")
+                    return@thread
+                }
+                val trackId = track.optString("id", "")
+                val albums = track.optJSONArray("albums")
+                val albumId = if (albums != null && albums.length() > 0) albums.optJSONObject(0)?.optString("id", "") ?: "" else ""
+                if (trackId.isBlank() || albumId.isBlank()) {
+                    speak("Нашла песню, но не смогла открыть её в приложении")
+                    return@thread
+                }
+                val title = track.optString("title", "эту песню")
+                val artists = track.optJSONArray("artists")
+                val artist = if (artists != null && artists.length() > 0) artists.optJSONObject(0)?.optString("name", "") ?: "" else ""
+                val deepLink = Uri.parse("yandexmusic://album/$albumId/track/$trackId?play=true")
+                val intent = Intent(Intent.ACTION_VIEW, deepLink)
+                    .setPackage("ru.yandex.music")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    startActivity(intent)
+                    speak("Включаю $title, $artist")
+                } catch (_: Exception) {
+                    val webLink = Uri.parse("https://music.yandex.ru/album/$albumId/track/$trackId?play=true")
+                    startActivity(Intent(Intent.ACTION_VIEW, webLink).setPackage("ru.yandex.music").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    speak("Открываю $title, $artist")
+                }
+            } catch (_: Exception) {
+                speak("Не удалось найти песню. Проверь подключение к интернету и попробуй ещё раз")
+            } finally {
+                connection?.disconnect()
+            }
+        }
     }
 
     private fun openMyMusic() {
