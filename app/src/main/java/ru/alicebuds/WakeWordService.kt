@@ -10,6 +10,7 @@ import android.net.Uri
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioManager
+import android.media.ToneGenerator
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
@@ -130,7 +131,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             } else {
                 waitingForCommand = true
                 commandDeadline = now + 9000L
-                speak("Да?")
+                playWakeTone()
                 updateNotification("Слушаю команду…")
             }
             return
@@ -188,6 +189,24 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             command.startsWith("открой ") || command.startsWith("запусти ") -> openNamedApp(command.substringAfter(' ').trim())
             command.contains("открой камеру") || command == "камера" -> openIntent(Intent("android.media.action.IMAGE_CAPTURE"), "Не получилось открыть камеру")
             command.contains("который час") || command.contains("сколько времени") -> speak("Сейчас ${java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())}")
+            command.contains("какая дата") || command.contains("какое сегодня число") || command.contains("сегодняшняя дата") -> speak(java.text.SimpleDateFormat("d MMMM yyyy года", Locale("ru", "RU")).format(java.util.Date()))
+            command.contains("сколько зарядки") || command.contains("уровень батареи") || command.contains("сколько батареи") -> {
+                val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+                val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
+                speak(if (percent >= 0) "Заряд батареи $percent процентов" else "Не удалось узнать заряд батареи")
+            }
+            command.contains("расскажи факт") || command.contains("интересный факт") || command.contains("удиви меня") -> {
+                val facts = listOf("У осьминога три сердца.", "Мёд при правильном хранении может оставаться пригодным очень долго.", "Бананы с ботанической точки зрения относятся к ягодам.", "У акул скелет состоит из хряща, а не из костей.", "На Венере сутки длиннее её года.")
+                speak(facts.random())
+            }
+            command.contains("расскажи шутку") || command.contains("пошути") -> {
+                val jokes = listOf("Почему программист не любит природу? Там слишком много багов.", "Компьютер попросил чай. Ему сказали: сначала обновись.", "Почему микрофон такой спокойный? Он всегда держит волну.")
+                speak(jokes.random())
+            }
+            command.contains("доброе утро") -> speak("Доброе утро! Пусть день будет удачным.")
+            command.contains("спокойной ночи") -> speak("Спокойной ночи. Хорошего отдыха.")
             else -> speak("Эту команду пока не поддерживаю")
         }
         updateNotification("Готов. Скажи «Алиса».")
@@ -258,6 +277,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         val audio = getSystemService(AudioManager::class.java)
         audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
         audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
+    }
+
+    private fun playWakeTone() {
+        try {
+            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 28)
+            tone.startTone(ToneGenerator.TONE_PROP_ACK, 105)
+            thread { Thread.sleep(220); tone.release() }
+        } catch (_: Exception) {}
     }
 
     private fun speak(text: String) {
