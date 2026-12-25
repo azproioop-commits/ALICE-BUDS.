@@ -102,7 +102,7 @@ private fun AssistantOrb(isActive: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun GlassCommand(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun RowScope.GlassCommand(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Surface(
         modifier = Modifier.weight(1f).height(76.dp).clickable(onClick = onClick),
         shape = RoundedCornerShape(28.dp),
