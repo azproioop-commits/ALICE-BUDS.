@@ -157,38 +157,32 @@ class MainActivity : ComponentActivity() {
                             onClick = {
                                 if (LocalAiBridge.isModelReady(this@MainActivity)) {
                                     aiStatus = "Локальный ИИ уже готов"
-                                } else if (aiProgress < 0) {
-                                    aiProgress = 0
-                                    scope.launch {
-                                        try {
-                                            LocalAiBridge.downloadModel(this@MainActivity) { value ->
-                                                runOnUiThread {
-                                                    aiProgress = value
-                                                    aiStatus = "Загрузка модели ИИ: $value%"
-                                                }
-                                            }
-                                            aiStatus = "Локальный ИИ готов · теперь отвечает без интернета"
-                                        } catch (e: Exception) {
-                                            aiProgress = -1
-                                            aiStatus = "Не удалось скачать модель: " + (e.message ?: "ошибка сети")
-                                        }
+                                } else {
+                                    try {
+                                        ContextCompat.startForegroundService(
+                                            this@MainActivity,
+                                            Intent(this@MainActivity, ModelDownloadService::class.java)
+                                                .setAction(ModelDownloadService.ACTION_START)
+                                        )
+                                        aiStatus = "Загрузка идёт в фоне · можешь закрыть приложение"
+                                    } catch (e: Exception) {
+                                        aiStatus = "Не удалось начать загрузку: ${e.message ?: "ошибка"}"
                                     }
                                 }
                             },
-                            enabled = aiProgress < 0,
+                            enabled = !LocalAiBridge.isModelReady(this@MainActivity),
                             modifier = Modifier.fillMaxWidth().height(50.dp),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Text(
-                                if (aiProgress in 0..99) "Загружаю ИИ · $aiProgress%"
-                                else if (LocalAiBridge.isModelReady(this@MainActivity)) "Локальный ИИ установлен"
-                                else "Скачать локальный ИИ · ~491 МБ",
+                                if (LocalAiBridge.isModelReady(this@MainActivity)) "Локальный ИИ установлен"
+                                else "Скачать ИИ в фоне · ~491 МБ",
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                         Text(aiStatus, color = Color(0xFFB8A9CE), fontSize = 11.sp, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(14.dp))
-                        Text("Мягкий сигнал прозвучит, когда я услышу «Алиса». Пульсация показывает, что микрофон активен. Первый запуск скачает модель (~45 МБ); для фоновой работы нужно постоянное уведомление.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
+                        Text("Мягкий сигнал прозвучит, когда я услышу «Алиса». Пульсация показывает, что микрофон активен. Модель весит около 491 МБ. Загрузка продолжится, даже если свернуть или закрыть это окно; прогресс будет в уведомлении.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
                         Spacer(Modifier.height(16.dp))
                         Text("ALICE BUDS · " + BuildConfig.VERSION_NAME, color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
                     }
