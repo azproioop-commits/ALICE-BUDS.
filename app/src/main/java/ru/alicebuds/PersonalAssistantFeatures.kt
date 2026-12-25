@@ -18,6 +18,7 @@ object PersonalAssistantFeatures {
     private const val PREFS = "alice_personal_features"
     private const val MEMORY_KEY = "memory_items"
     private const val MODE_KEY = "behavior_mode"
+    private const val VOICE_STYLE_KEY = "voice_style"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -74,6 +75,23 @@ object PersonalAssistantFeatures {
         return "Включён режим $label. Его можно сменить голосовой командой."
     }
 
+    fun setVoiceStyle(context: Context, command: String): String {
+        val text = command.lowercase(Locale("ru"))
+        val style = when {
+            text.contains("быстр") || text.contains("энергич") -> "bright"
+            text.contains("медлен") || text.contains("спокой") || text.contains("мяг") -> "calm"
+            text.contains("обыч") || text.contains("стандарт") -> "normal"
+            else -> return "Скажи: говори быстрее, спокойнее или обычным темпом."
+        }
+        prefs(context).edit().putString(VOICE_STYLE_KEY, style).apply()
+        return when (style) { "bright" -> "Хорошо, буду говорить немного быстрее."; "calm" -> "Хорошо, буду говорить спокойнее."; else -> "Возвращаю обычную подачу голоса." }
+    }
+
+    fun speechRate(context: Context, mode: String): Float {
+        val style = prefs(context).getString(VOICE_STYLE_KEY, "normal")
+        if (mode == "ночь") return 0.82f
+        return when (style) { "bright" -> 1.05f; "calm" -> 0.88f; else -> when (mode) { "работа" -> 1.02f; "прогулка" -> 0.98f; else -> 0.94f } }
+    }
     fun currentMode(context: Context): String = when (prefs(context).getString(MODE_KEY, "normal")) {
         "work" -> "работа"; "rest" -> "отдых"; "walk" -> "прогулка"; "night" -> "ночь"; else -> "обычный"
     }
