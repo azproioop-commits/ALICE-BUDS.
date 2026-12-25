@@ -12,11 +12,11 @@ object LocalAiBridge {
     private const val MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf"
     private const val MODEL_NAME = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
     private const val MIN_MODEL_SIZE = 1_000_000_000L
-    init { System.loadLibrary("alice_llama") }
+    private val nativeLoaded: Boolean = try { System.loadLibrary("alice_llama"); true } catch (_: UnsatisfiedLinkError) { false } catch (_: SecurityException) { false }
     external fun generateNative(modelPath: String, prompt: String): String
     private val conversation = mutableListOf<Pair<String, String>>()
     fun modelFile(context: Context): File = File(context.filesDir, MODEL_NAME)
-    fun isModelReady(context: Context): Boolean = modelFile(context).let { it.exists() && it.length() > MIN_MODEL_SIZE }
+    fun isModelReady(context: Context): Boolean = nativeLoaded && modelFile(context).let { it.exists() && it.length() > MIN_MODEL_SIZE }
 
     suspend fun downloadModel(context: Context, onProgress: (Long, Long) -> Unit) = withContext(Dispatchers.IO) {
         val target = modelFile(context)
@@ -74,6 +74,7 @@ object LocalAiBridge {
     @Synchronized
     fun answer(context: Context, question: String): String {
         val file = modelFile(context)
+        check(nativeLoaded) { "Локальный ИИ недоступен на этой сборке." }
         check(isModelReady(context)) { "Сначала скачай локальную модель ИИ в приложении." }
         val history = conversation.takeLast(6).joinToString("") { (user, assistant) ->
             "<|im_start|>user\n$user<|im_end|>\n<|im_start|>assistant\n$assistant<|im_end|>\n"
