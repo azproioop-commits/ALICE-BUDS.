@@ -200,8 +200,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         lastCommandAt = now
 
         when {
-            command.startsWith("запомни ") || command.startsWith("сохрани в памяти ") -> {
-                val note = command.removePrefix("запомни ").removePrefix("сохрани в памяти ").trim().trimStart(',')
+            command.startsWith("запомни ") || command.startsWith("запомни, ") || command.startsWith("сохрани в памяти ") -> {
+                val note = command.removePrefix("запомни, ").removePrefix("запомни ").removePrefix("сохрани в памяти ").trim()
                 speak(PersonalAssistantFeatures.remember(this, note))
             }
             command.contains("что ты помнишь") || command.contains("моя память") || command.contains("покажи память") -> {
