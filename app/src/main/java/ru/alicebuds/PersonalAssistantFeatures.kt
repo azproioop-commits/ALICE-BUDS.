@@ -80,11 +80,13 @@ object PersonalAssistantFeatures {
         val style = when {
             text.contains("быстр") || text.contains("энергич") -> "bright"
             text.contains("медлен") || text.contains("спокой") || text.contains("мяг") -> "calm"
+            text.contains("ниже") || text.contains("низким") -> "low"
+            text.contains("выше") || text.contains("выразитель") -> "high"
             text.contains("обыч") || text.contains("стандарт") -> "normal"
-            else -> return "Скажи: говори быстрее, спокойнее или обычным темпом."
+            else -> return "Скажи: говори быстрее, спокойнее, ниже, выразительнее или обычным темпом."
         }
         prefs(context).edit().putString(VOICE_STYLE_KEY, style).apply()
-        return when (style) { "bright" -> "Хорошо, буду говорить немного быстрее."; "calm" -> "Хорошо, буду говорить спокойнее."; else -> "Возвращаю обычную подачу голоса." }
+        return when (style) { "bright" -> "Хорошо, буду говорить немного быстрее."; "calm" -> "Хорошо, буду говорить спокойнее."; "low" -> "Хорошо, сделаю голос ниже."; "high" -> "Хорошо, сделаю голос выразительнее."; else -> "Возвращаю обычную подачу голоса." }
     }
 
     fun speechRate(context: Context, mode: String): Float {
@@ -119,6 +121,8 @@ object PersonalAssistantFeatures {
         return when (prefs(context).getString(VOICE_STYLE_KEY, "normal")) {
             "bright" -> 1.12f
             "calm" -> 1.02f
+            "low" -> 0.92f
+            "high" -> 1.18f
             else -> if (mode == "ночь") 1.0f else 1.10f
         }
     }
