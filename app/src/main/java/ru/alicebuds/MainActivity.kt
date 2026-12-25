@@ -311,6 +311,8 @@ class MainActivity : ComponentActivity() {
         pendingStart = true
         val permissions = mutableListOf(
             Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.CALL_PHONE
         )
