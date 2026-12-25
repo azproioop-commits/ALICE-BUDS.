@@ -14,6 +14,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,8 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,54 +55,113 @@ private val Violet = Color(0xFFB99BFF)
 
 @Composable
 private fun AssistantOrb(isActive: Boolean, onClick: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "liquid-orb")
+    val transition = rememberInfiniteTransition(label = "alice-orb")
     val pulse by transition.animateFloat(
-        initialValue = 0.94f, targetValue = if (isActive) 1.09f else 1.035f,
-        animationSpec = infiniteRepeatable(tween(if (isActive) 850 else 1900), RepeatMode.Reverse),
+        initialValue = 0.97f, targetValue = if (isActive) 1.035f else 1.012f,
+        animationSpec = infiniteRepeatable(tween(if (isActive) 900 else 2400), RepeatMode.Reverse),
         label = "orb-pulse"
     )
-    val halo by transition.animateFloat(
-        initialValue = 0.12f, targetValue = if (isActive) 0.42f else 0.24f,
-        animationSpec = infiniteRepeatable(tween(1300), RepeatMode.Reverse),
-        label = "orb-halo"
+    val orbitRotation by transition.animateFloat(
+        initialValue = -16f, targetValue = 16f,
+        animationSpec = infiniteRepeatable(tween(8500), RepeatMode.Reverse),
+        label = "orbit-rotation"
     )
-    val rotation by transition.animateFloat(
-        initialValue = -18f, targetValue = 18f,
-        animationSpec = infiniteRepeatable(tween(6500), RepeatMode.Reverse),
-        label = "orb-rotation"
+    val glow by transition.animateFloat(
+        initialValue = 0.48f, targetValue = if (isActive) 0.82f else 0.64f,
+        animationSpec = infiniteRepeatable(tween(1700), RepeatMode.Reverse),
+        label = "orb-glow"
     )
 
-    Box(Modifier.size(250.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.size(228.dp).scale(pulse)
-                .background(Color(0xFF8A4DFF).copy(alpha = halo), CircleShape)
+    Canvas(
+        Modifier.size(270.dp).scale(pulse).clickable(onClick = onClick)
+    ) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val sphereRadius = size.minDimension * 0.335f
+
+        // Soft purple aura behind the glass sphere.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFB36BFF).copy(alpha = glow), Color(0xFF783BFF).copy(alpha = 0.20f), Color.Transparent),
+                center = Offset(cx, cy),
+                radius = sphereRadius * 1.85f
+            ),
+            radius = sphereRadius * 1.85f,
+            center = Offset(cx, cy)
         )
-        Box(
-            Modifier.size(218.dp).graphicsLayer { rotationZ = rotation }
-                .border(1.5.dp, Brush.sweepGradient(listOf(Color.Transparent, Color(0xFFB58BFF), Color(0xFFFFB8F4), Color.Transparent)), CircleShape)
-        )
-        Box(
-            Modifier.size(184.dp).background(
-                Brush.linearGradient(listOf(Color(0xFFFFB8EA), Color(0xFF9A8BFF), Color(0xFF5C9FFF), Color(0xFF8D55E8))),
-                CircleShape
-            ).border(1.5.dp, Color.White.copy(alpha = 0.65f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                Modifier.size(158.dp).background(
-                    Brush.linearGradient(listOf(Color(0xFFB7A5FF), Color(0xFF7056D9), Color(0xFF263B83))),
-                    CircleShape
-                ).border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    if (isActive) Icons.Rounded.Mic else Icons.Rounded.MicOff,
-                    contentDescription = if (isActive) "Остановить Алису" else "Запустить Алису",
-                    tint = Color.White,
-                    modifier = Modifier.size(55.dp)
-                )
-            }
+
+        // Two fine luminous orbital rings, like the reference image.
+        rotate(orbitRotation, pivot = Offset(cx, cy)) {
+            drawOval(
+                color = Color(0xFF9C7BFF).copy(alpha = 0.48f),
+                topLeft = Offset(cx - sphereRadius * 1.72f, cy - sphereRadius * 0.60f),
+                size = Size(sphereRadius * 3.44f, sphereRadius * 1.20f),
+                style = Stroke(width = 1.7.dp.toPx())
+            )
         }
+        rotate(-orbitRotation * 0.72f - 18f, pivot = Offset(cx, cy)) {
+            drawOval(
+                color = Color(0xFF8067FF).copy(alpha = 0.28f),
+                topLeft = Offset(cx - sphereRadius * 1.58f, cy - sphereRadius * 0.48f),
+                size = Size(sphereRadius * 3.16f, sphereRadius * 0.96f),
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+        }
+
+        // Translucent glass body with a bright lavender upper-left edge
+        // and a pink-violet reflection along the lower rim.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFE9FF), Color(0xFFC9A1FF), Color(0xFF8A48FF), Color(0xFF4820B9)),
+                center = Offset(cx - sphereRadius * 0.43f, cy - sphereRadius * 0.55f),
+                radius = sphereRadius * 1.78f
+            ),
+            radius = sphereRadius,
+            center = Offset(cx, cy)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.48f), Color(0xFFD8B8FF).copy(alpha = 0.13f), Color.Transparent),
+                center = Offset(cx - sphereRadius * 0.42f, cy - sphereRadius * 0.58f),
+                radius = sphereRadius * 0.92f
+            ),
+            radius = sphereRadius * 0.98f,
+            center = Offset(cx, cy)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.Transparent, Color(0xFFFF8DEB).copy(alpha = 0.42f), Color(0xFFB45CFF).copy(alpha = 0.72f)),
+                center = Offset(cx, cy - sphereRadius * 0.05f),
+                radius = sphereRadius * 1.04f
+            ),
+            radius = sphereRadius * 0.985f,
+            center = Offset(cx, cy)
+        )
+        drawCircle(
+            color = Color(0xFFE9D7FF).copy(alpha = 0.82f),
+            radius = sphereRadius,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1.8.dp.toPx())
+        )
+
+        // Soft inner white Alice mark.
+        val mark = Path().apply {
+            moveTo(cx, cy - sphereRadius * 0.43f)
+            cubicTo(cx - sphereRadius * 0.18f, cy - sphereRadius * 0.42f,
+                cx - sphereRadius * 0.48f, cy + sphereRadius * 0.13f,
+                cx - sphereRadius * 0.45f, cy + sphereRadius * 0.36f)
+            cubicTo(cx - sphereRadius * 0.42f, cy + sphereRadius * 0.56f,
+                cx - sphereRadius * 0.18f, cy + sphereRadius * 0.58f,
+                cx, cy + sphereRadius * 0.58f)
+            cubicTo(cx + sphereRadius * 0.20f, cy + sphereRadius * 0.58f,
+                cx + sphereRadius * 0.44f, cy + sphereRadius * 0.54f,
+                cx + sphereRadius * 0.46f, cy + sphereRadius * 0.35f)
+            cubicTo(cx + sphereRadius * 0.48f, cy + sphereRadius * 0.12f,
+                cx + sphereRadius * 0.18f, cy - sphereRadius * 0.42f,
+                cx, cy - sphereRadius * 0.43f)
+            close()
+        }
+        drawPath(mark, Color(0xFFFFF8FF))
     }
 }
 
