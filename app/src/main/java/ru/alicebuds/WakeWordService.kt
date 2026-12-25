@@ -163,10 +163,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         lastCommandAt = now
 
         when {
-            command.contains("включи музыку") || command == "музыку" ||
-                command.contains("запусти музыку") || command.contains("включи яндекс музыку") ||
-                command.contains("включи мою музыку") || command.contains("мой плейлист") ||
-                command.contains("моя музыка") || command.contains("включи плейлист") -> {
+            command.contains("включи музыку") || command == "музыку" || command.contains("поставь музыку") ||
+                command.contains("запусти музыку") || command.contains("вруби музыку") ||
+                command.contains("включи яндекс музыку") || command.contains("включи мою музыку") ||
+                command.contains("мой плейлист") || command.contains("моя музыка") ||
+                command.contains("включи плейлист") || command.contains("хочу послушать музыку") ||
+                command.contains("давай музыку") || command.contains("музыкальный режим") -> {
                 openMyMusic()
             }
             command.startsWith("включи песню ") || command.startsWith("включи трек ") ||
@@ -174,12 +176,24 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 // Не отправляем пользователя на экран поиска: запускаем его личный плейлист.
                 openMyMusic()
             }
-            command == "пауза" || command == "стоп" || command.contains("останови музыку") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
-            command == "продолжи" || command == "играй" || command.contains("продолжи музыку") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
-            command == "дальше" || command.contains("следующий трек") || command.contains("следующую песню") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
-            command == "назад" || command.contains("предыдущий трек") || command.contains("предыдущую песню") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-            command == "громче" || command.contains("увеличь громкость") -> adjustVolume(AudioManager.ADJUST_RAISE)
-            command == "тише" || command.contains("уменьши громкость") -> adjustVolume(AudioManager.ADJUST_LOWER)
+            command == "пауза" || command == "стоп" || command == "замолчи музыку" ||
+                command.contains("останови музыку") || command.contains("поставь на паузу") ||
+                command.contains("приостанови") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
+            command == "продолжи" || command == "играй" || command == "возобнови" ||
+                command.contains("продолжи музыку") || command.contains("снова включи музыку") ||
+                command.contains("снимай с паузы") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+            command == "дальше" || command.contains("следующий трек") || command.contains("следующую песню") ||
+                command.contains("переключи песню") || command.contains("что-нибудь следующее") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
+            command == "назад" || command.contains("предыдущий трек") || command.contains("предыдущую песню") ||
+                command.contains("верни предыдущую") -> sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            command == "громче" || command.contains("увеличь громкость") || command.contains("сделай погромче") ||
+                command.contains("добавь звук") || command.contains("прибавь звук") -> adjustVolume(AudioManager.ADJUST_RAISE)
+            command == "тише" || command.contains("уменьши громкость") || command.contains("сделай потише") ||
+                command.contains("убавь звук") || command.contains("убавь громкость") -> adjustVolume(AudioManager.ADJUST_LOWER)
+            command.contains("выключи звук") || command.contains("без звука") || command == "мут" ->
+                getSystemService(AudioManager::class.java).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI)
+            command.contains("включи звук") || command.contains("верни звук") || command == "анмут" ->
+                getSystemService(AudioManager::class.java).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, AudioManager.FLAG_SHOW_UI)
             command.contains("включи шумоподавление") || command.contains("выключи шумоподавление") || command.contains("режим прозрачности") -> {
                 if (!launchFirst("com.nothing.smartcenter")) speak("Не нашла Nothing X")
                 else speak("Открыла Nothing X. Переключение режима зависит от поддержки приложения наушников.")
@@ -221,22 +235,26 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 val query = command.substringAfter(' ').trim()
                 try { startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", query).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { speak("Не получилось выполнить поиск") }
             }
-            command.startsWith("открой ") || command.startsWith("запусти ") -> openNamedApp(command.substringAfter(' ').trim())
+            command.startsWith("открой ") || command.startsWith("запусти ") ||
+                command.startsWith("перейди в ") || command.startsWith("вруби приложение ") ||
+                command.startsWith("зайди в ") -> openNamedApp(command.substringAfter(' ').trim()
+                    .removePrefix("приложение ").removePrefix("мне ").trim())
             command.contains("открой камеру") || command == "камера" -> openIntent(Intent("android.media.action.IMAGE_CAPTURE"), "Не получилось открыть камеру")
-            command.contains("который час") || command.contains("сколько времени") -> speak("Сейчас ${java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())}")
-            command.contains("какая дата") || command.contains("какое сегодня число") || command.contains("сегодняшняя дата") -> speak(java.text.SimpleDateFormat("d MMMM yyyy года", Locale("ru", "RU")).format(java.util.Date()))
-            command.contains("сколько зарядки") || command.contains("уровень батареи") || command.contains("сколько батареи") -> {
+            command.contains("который час") || command.contains("сколько времени") || command.contains("текущее время") || command == "время" -> speak("Сейчас ${java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())}")
+            command.contains("какая дата") || command.contains("какое сегодня число") || command.contains("сегодняшняя дата") || command == "дата" -> speak(java.text.SimpleDateFormat("d MMMM yyyy года", Locale("ru", "RU")).format(java.util.Date()))
+            command.contains("сколько зарядки") || command.contains("уровень батареи") || command.contains("сколько батареи") ||
+                command.contains("сколько процентов телефона") || command.contains("заряд телефона") || command == "батарея" -> {
                 val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                 val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
                 val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
                 val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
                 speak(if (percent >= 0) "Заряд батареи $percent процентов" else "Не удалось узнать заряд батареи")
             }
-            command.contains("расскажи факт") || command.contains("интересный факт") || command.contains("удиви меня") -> {
+            command.contains("расскажи факт") || command.contains("интересный факт") || command.contains("удиви меня") || command.contains("скажи что-нибудь интересное") -> {
                 val facts = listOf("У осьминога три сердца.", "Мёд при правильном хранении может оставаться пригодным очень долго.", "Бананы с ботанической точки зрения относятся к ягодам.", "У акул скелет состоит из хряща, а не из костей.", "На Венере сутки длиннее её года.")
                 speak(facts.random())
             }
-            command.contains("расскажи шутку") || command.contains("пошути") -> {
+            command.contains("расскажи шутку") || command.contains("пошути") || command.contains("развесели меня") -> {
                 val jokes = listOf("Почему программист не любит природу? Там слишком много багов.", "Компьютер попросил чай. Ему сказали: сначала обновись.", "Почему микрофон такой спокойный? Он всегда держит волну.")
                 speak(jokes.random())
             }
@@ -364,16 +382,29 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     private fun openNamedApp(name: String) {
         val apps = listOf(
-            listOf("телеграм", "telegram") to listOf("org.telegram.messenger"),
+            listOf("телеграм", "telegram", "телегу") to listOf("org.telegram.messenger"),
             listOf("ютуб", "youtube") to listOf("com.google.android.youtube"),
             listOf("яндекс музыка", "музыку") to listOf("ru.yandex.music"),
+            listOf("яндекс браузер") to listOf("ru.yandex.browser"),
             listOf("яндекс") to listOf("com.yandex.searchapp"),
-            listOf("браузер", "хром") to listOf("com.android.chrome"),
-            listOf("камера") to listOf("com.android.camera", "com.google.android.GoogleCamera"),
+            listOf("браузер", "хром", "chrome") to listOf("com.android.chrome"),
+            listOf("камера", "фотоаппарат") to listOf("com.android.camera", "com.google.android.GoogleCamera"),
             listOf("настройки") to listOf("com.android.settings"),
             listOf("nothing x", "наушники") to listOf("com.nothing.smartcenter"),
-            listOf("whatsapp", "ватсап") to listOf("com.whatsapp"),
-            listOf("discord", "дискорд") to listOf("com.discord")
+            listOf("whatsapp", "ватсап", "вотсап") to listOf("com.whatsapp"),
+            listOf("discord", "дискорд") to listOf("com.discord"),
+            listOf("тикток", "tiktok") to listOf("com.zhiliaoapp.musically"),
+            listOf("инстаграм", "instagram") to listOf("com.instagram.android"),
+            listOf("спотифай", "spotify") to listOf("com.spotify.music"),
+            listOf("карты", "google maps", "гугл карты", "карты гугл") to listOf("com.google.android.apps.maps"),
+            listOf("почту", "gmail", "почта") to listOf("com.google.android.gm"),
+            listOf("калькулятор", "посчитать") to listOf("com.google.android.calculator", "com.miui.calculator"),
+            listOf("часы", "будильник") to listOf("com.google.android.deskclock", "com.android.deskclock"),
+            listOf("галерею", "фото", "галерея") to listOf("com.google.android.apps.photos", "com.miui.gallery"),
+            listOf("файлы", "проводник", "файловый менеджер") to listOf("com.google.android.documentsui", "com.mi.android.globalFileexplorer"),
+            listOf("контакты", "адресную книгу") to listOf("com.google.android.contacts", "com.android.contacts"),
+            listOf("телефон", "звонилку") to listOf("com.google.android.dialer", "com.android.dialer"),
+            listOf("сообщения", "смс") to listOf("com.google.android.apps.messaging", "com.android.mms")
         )
         val entry = apps.firstOrNull { (aliases, _) -> aliases.any { name.contains(it) } }
         if (entry == null || !launchFirst(*entry.second.toTypedArray())) speak("Не нашла установленное приложение")
