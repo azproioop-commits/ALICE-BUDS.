@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(14.dp))
                         Text("Мягкий сигнал прозвучит, когда я услышу «Алиса». Пульсация показывает, что микрофон активен. Первый запуск скачает модель (~45 МБ); для фоновой работы нужно постоянное уведомление.", color = Color(0xFF82778F), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
                         Spacer(Modifier.height(16.dp))
-                        Text("ALICE BUDS · 0.5.0", color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
+                        Text("ALICE BUDS · 0.7.0", color = Color(0xFF716980), fontSize = 10.sp, letterSpacing = 1.8.sp)
                     }
                 }
             }
