@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.ContactsContract
 import android.net.Uri
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -206,10 +208,16 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             command.contains("будильник") -> openIntent(Intent(android.provider.AlarmClock.ACTION_SET_ALARM), "Не получилось открыть будильник")
             command.contains("настройки") -> openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Не получилось открыть настройки")
             command.contains("блютуз") || command.contains("bluetooth") -> openIntent(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS), "Не получилось открыть Bluetooth")
-            command.startsWith("позвони ") || command.startsWith("набери ") -> {
-                val number = command.substringAfter(' ').replace(Regex("[^+0-9]"), "")
-                if (number.length >= 5) openIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "Не получилось открыть набор номера")
-                else speak("Скажи номер телефона после слова позвони")
+            command.startsWith("позвони ") || command.startsWith("набери ") || command.startsWith("позвони мне ") -> {
+                val requested = command.removePrefix("позвони мне ").removePrefix("позвони ").removePrefix("набери ").trim()
+                val number = requested.replace(Regex("[^+0-9]"), "")
+                if (number.length >= 5) {
+                    openIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "Не получилось открыть набор номера")
+                } else if (requested.isNotBlank()) {
+                    callContactByName(requested)
+                } else {
+                    speak("Назови имя контакта или номер телефона")
+                }
             }
             command.startsWith("отправь сообщение ") || command.startsWith("напиши смс ") -> {
                 val payload = command.substringAfter("сообщение ").ifBlank { command.substringAfter("смс ") }
@@ -381,7 +389,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun openNamedApp(name: String) {
-        val apps = listOf(
+        val requested = name.lowercase(Locale("ru")).trim()
+            .removePrefix("приложение ").removePrefix("мне ").removePrefix("в ").trim()
+        val known = listOf(
             listOf("телеграм", "telegram", "телегу") to listOf("org.telegram.messenger"),
             listOf("ютуб", "youtube") to listOf("com.google.android.youtube"),
             listOf("яндекс музыка", "музыку") to listOf("ru.yandex.music"),
@@ -406,8 +416,73 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             listOf("телефон", "звонилку") to listOf("com.google.android.dialer", "com.android.dialer"),
             listOf("сообщения", "смс") to listOf("com.google.android.apps.messaging", "com.android.mms")
         )
-        val entry = apps.firstOrNull { (aliases, _) -> aliases.any { name.contains(it) } }
-        if (entry == null || !launchFirst(*entry.second.toTypedArray())) speak("Не нашла установленное приложение")
+        val entry = known.firstOrNull { (aliases, _) -> aliases.any { requested.contains(it) } }
+        if (entry != null && launchFirst(*entry.second.toTypedArray())) return
+
+        // Fall back to the installed launchable apps list, matching the actual app label.
+        try {
+            val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            @Suppress("DEPRECATION")
+            val candidates = packageManager.queryIntentActivities(launcherIntent, PackageManager.MATCH_ALL)
+            val match = candidates.firstOrNull { info ->
+                val label = info.loadLabel(packageManager).toString().lowercase(Locale("ru"))
+                label.contains(requested) || requested.contains(label)
+            }
+            if (match != null) {
+                val launch = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName)
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(launch)
+                    return
+                }
+            }
+        } catch (_: Exception) {}
+        speak("Не нашла приложение с названием $requested")
+    }
+
+    private fun callContactByName(requestedName: String) {
+        if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            speak("Разреши доступ к контактам в приложении ALICE BUDS")
+            return
+        }
+        try {
+            val wanted = requestedName.lowercase(Locale("ru"))
+                .replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
+            val cursor = contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
+            )
+            var foundName: String? = null
+            var foundNumber: String? = null
+            cursor?.use {
+                while (it.moveToNext()) {
+                    val display = it.getString(0) ?: continue
+                    val normalized = display.lowercase(Locale("ru"))
+                        .replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
+                    if (normalized == wanted || normalized.contains(wanted) || wanted.contains(normalized)) {
+                        if (foundNumber == null) {
+                            foundName = display
+                            foundNumber = it.getString(1)
+                        } else if (foundNumber != it.getString(1)) {
+                            speak("Нашла несколько контактов с таким именем. Уточни фамилию")
+                            return
+                        }
+                    }
+                }
+            }
+            val number = foundNumber
+            if (number.isNullOrBlank()) {
+                speak("Не нашла контакт $requestedName в телефонной книге")
+                return
+            }
+            speak("Открываю номер контакта ${foundName}. Проверь имя и нажми вызов")
+            openIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))), "Не получилось открыть набор номера")
+        } catch (_: SecurityException) {
+            speak("Нет разрешения на чтение контактов")
+        } catch (_: Exception) {
+            speak("Не получилось найти контакт")
+        }
     }
 
     private fun launchFirst(vararg packages: String): Boolean {
