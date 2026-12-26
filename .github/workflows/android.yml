@@ -8,6 +8,7 @@ on:
     tags: [ "v*" ]
 permissions:
   contents: write
+  actions: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,6 +37,13 @@ jobs:
           test -s app/src/main/assets/vosk-model-small-ru-0.22.zip
       - name: Build debug APK
         run: gradle assembleDebug
+      - name: Clear previous APK artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate repos/${{ github.repository }}/actions/artifacts?per_page=100 --jq '.artifacts[] | select(.name == "ALICE-BUDS-debug") | .id' | while read id; do
+            gh api --method DELETE repos/${{ github.repository }}/actions/artifacts/$id || true
+          done
       - name: Upload APK for direct delivery
         uses: actions/upload-artifact@v4
         with:
