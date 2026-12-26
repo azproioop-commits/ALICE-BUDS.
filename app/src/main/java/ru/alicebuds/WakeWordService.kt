@@ -489,8 +489,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 val destination = command.substringAfter(" до ").trim()
                 if (destination.isNotBlank()) openIntent(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(destination))), "Не получилось открыть навигацию")
             }
-            command.startsWith("погода") || command.contains("какая погода") -> {
-                answerWeather(command.substringAfter("в ", "").trim())
+            command.startsWith("погода") || command.contains("какая погода") ||
+                command.contains("сколько градусов") || command.contains("какая температура") ||
+                command.contains("будет ли дождь") || command.contains("идёт ли дождь") ||
+                command.contains("идет ли дождь") || command.contains("будет снег") ||
+                command.contains("что сейчас на улице") || command.contains("что на улице") ||
+                command.contains("нужен ли зонт") || command.contains("какая там погода") -> {
+                val city = Regex("\\bв\\s+(.+)$").find(command)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                answerWeather(city)
             }
             command.startsWith("ответь ") || command.startsWith("что такое ") || command.startsWith("почему ") || command.startsWith("кто такой ") || command.startsWith("кто такая ") || command.startsWith("расскажи про ") || command.startsWith("объясни ") -> {
                 val question = command.removePrefix("ответь ").removePrefix("расскажи про ").removePrefix("объясни ").trim()
@@ -525,11 +531,68 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             }
             command.contains("доброе утро") -> speak("Доброе утро! Пусть день будет удачным.")
             command.contains("спокойной ночи") -> speak("Спокойной ночи. Хорошего отдыха.")
-            else -> answerQuestion(command)
+            else -> interpretUnknownCommand(command)
         }
         updateNotification("Готов. Скажи «Алиса».")
     }
 
+
+    private fun interpretUnknownCommand(command: String) {
+        thread(name = "AliceBudsIntentRouter") {
+            val parsed = try {
+                if (LocalAiBridge.isModelReady(this@WakeWordService)) {
+                    LocalAiBridge.interpretCommand(this@WakeWordService, command)
+                } else {
+                    LocalAiBridge.CommandIntent("unknown")
+                }
+            } catch (_: Exception) {
+                LocalAiBridge.CommandIntent("unknown")
+            }
+            when (parsed.intent) {
+                "weather" -> answerWeather(parsed.value)
+                "play_music" -> if (parsed.value.isNotBlank()) playYandexTrack(parsed.value)
+                    else speak("Какую песню или исполнителя включить?")
+                "call_contact" -> if (parsed.value.isNotBlank()) callContactByName(parsed.value)
+                    else speak("Кому позвонить? Назови имя контакта.")
+                "open_app" -> if (parsed.value.isNotBlank()) openNamedApp(parsed.value)
+                    else speak("Какое приложение открыть?")
+                "set_timer" -> {
+                    val minutes = Regex("\\d+").find(parsed.value)?.value?.toIntOrNull()
+                    if (minutes != null && minutes in 1..1440) {
+                        try {
+                            startActivity(Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+                                .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, minutes * 60)
+                                .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            speak("Ставлю таймер на $minutes минут")
+                        } catch (_: Exception) { speak("Не получилось поставить таймер") }
+                    } else speak("На сколько минут поставить таймер?")
+                }
+                "time" -> speak("Сейчас ${java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())}")
+                "battery" -> {
+                    val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                    val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+                    val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
+                    speak(if (percent >= 0) "Заряд батареи $percent процентов" else "Не удалось узнать заряд батареи")
+                }
+                "web_search" -> if (parsed.value.isNotBlank()) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", parsed.value)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: Exception) { speak("Не получилось выполнить поиск") }
+                } else speak("Что именно найти в интернете?")
+                "question" -> answerQuestion(parsed.value.ifBlank { command })
+                else -> {
+                    if (LocalAiBridge.isModelReady(this@WakeWordService)) {
+                        answerQuestion(command)
+                    } else {
+                        speak("Я пока не поняла команду. Установи локальную модель ИИ в разделе «Ещё», и я смогу понимать свободные формулировки.")
+                    }
+                }
+            }
+        }
+    }
 
     private fun answerQuestion(question: String) {
         thread(name = "AliceBudsAnswer") {
