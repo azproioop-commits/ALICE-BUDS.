@@ -1140,8 +1140,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         running = false
         try { audioRecord?.stop() } catch (_: Exception) {}
         worker?.interrupt()
-        try { recognizer?.close() } catch (_: Exception) {}
-        try { model?.close() } catch (_: Exception) {}
+        // Vosk objects are closed only by the recognition worker in runAssistant()'s finally block.
+        // Closing them here can race acceptWaveForm() and crash inside libvosk.so.
         tts?.shutdown()
         try { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() } catch (_: Exception) {}
         cpuWakeLock = null
