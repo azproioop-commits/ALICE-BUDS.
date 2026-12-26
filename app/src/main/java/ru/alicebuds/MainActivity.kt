@@ -97,6 +97,16 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         localAiReady = LocalAiBridge.isModelReady(this)
     }
+    private val assistantRoleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val roleManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) getSystemService(RoleManager::class.java) else null
+        val selected = roleManager?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
+        Toast.makeText(
+            this,
+            if (selected) "ALICE BUDS назначена помощником Android" else "Помощник Android не изменён",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
     private var pendingStart = false
 
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -440,7 +450,7 @@ class MainActivity : ComponentActivity() {
                 if (roleManager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
                     Toast.makeText(this, "ALICE BUDS уже выбрана помощником Android", Toast.LENGTH_LONG).show()
                 } else {
-                    startActivityForResult(roleManager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), 704)
+                    assistantRoleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
                 }
                 return
             }
