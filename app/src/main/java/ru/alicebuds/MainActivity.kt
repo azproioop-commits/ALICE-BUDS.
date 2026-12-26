@@ -53,42 +53,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-private val GlassWhite = Color.White.copy(alpha = 0.13f)
-private val GlassBorder = Color.White.copy(alpha = 0.27f)
-private val Violet = Color(0xFFB99BFF)
-
-@Composable
-private fun AssistantOrb(isActive: Boolean, onClick: () -> Unit) {
-    Canvas(Modifier.size(270.dp).clickable(onClick = onClick)) {
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val radius = size.minDimension * 0.335f
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFB36BFF).copy(alpha = 0.42f), Color(0xFF783BFF).copy(alpha = 0.12f), Color.Transparent),
-                center = Offset(cx, cy),
-                radius = radius * 1.85f
-            ),
-            radius = radius * 1.85f,
-            center = Offset(cx, cy)
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFE9FF), Color(0xFFC9A1FF), Color(0xFF8A48FF), Color(0xFF4820B9)),
-                center = Offset(cx - radius * 0.43f, cy - radius * 0.55f),
-                radius = radius * 1.78f
-            ),
-            radius = radius,
-            center = Offset(cx, cy)
-        )
-        drawCircle(
-            color = Color(0xFFE9D7FF).copy(alpha = 0.82f),
-            radius = radius,
-            center = Offset(cx, cy),
-            style = Stroke(width = 1.8.dp.toPx())
-        )
-    }
-}
+private val GlassWhite = Color(0xFF172229)
+private val GlassBorder = Color(0xFF263840)
+private val Violet = Color(0xFF55D6C2)
 
 @OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
@@ -127,7 +94,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         handleAssistantLaunch(intent)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Color(0xFF090713), surface = Color(0xFF211A35))) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Color(0xFF0B1115), surface = Color(0xFF151F25))) {
                 var selectedTab by remember { mutableStateOf("Главная") }
                 var featurePage by remember { mutableStateOf<String?>(null) }
                 var modelDownloadActive by remember { mutableStateOf(false) }
@@ -148,17 +115,9 @@ class MainActivity : ComponentActivity() {
 
                 Box(
                     Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(listOf(Color(0xFF21154B), Color(0xFF11152E), Color(0xFF080A18)))
+                        Brush.verticalGradient(listOf(Color(0xFF0D171B), Color(0xFF0B1115)))
                     )
                 ) {
-                    Box(
-                        Modifier.size(310.dp).align(Alignment.TopStart)
-                            .background(Brush.radialGradient(listOf(Color(0xFF8A61FF).copy(alpha = 0.52f), Color.Transparent)), CircleShape)
-                    )
-                    Box(
-                        Modifier.size(300.dp).align(Alignment.BottomEnd)
-                            .background(Brush.radialGradient(listOf(Color(0xFF3D9DFF).copy(alpha = 0.34f), Color.Transparent)), CircleShape)
-                    )
 
                     Row(
                         Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 20.dp, top = 14.dp),
@@ -185,15 +144,14 @@ class MainActivity : ComponentActivity() {
                         Text("Твой умный помощник", color = Color(0xFFCFC3E8), fontSize = 14.sp)
                         Text("в наушниках ♡", color = Color(0xFFCFC3E8), fontSize = 12.sp)
                         Spacer(Modifier.height(5.dp))
-                        AssistantOrb(isActive = assistantEnabled) { toggleAssistant() }
                         Spacer(Modifier.height(2.dp))
-                        Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF39245F).copy(alpha = 0.94f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))) {
+                        Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF1B2A30).copy(alpha = 0.94f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))) {
                             Text(if (assistantEnabled) "Привет! Я слушаю тебя ♡" else "Привет! Чем займёмся?", Modifier.padding(horizontal = 23.dp, vertical = 12.dp), color = Color.White, fontSize = 14.sp)
                         }
                         Spacer(Modifier.height(9.dp))
                         Text(if (assistantEnabled) "Скажи «Алиса»" else "Нажми на микрофон, чтобы начать", color = Color(0xFFD4C8F1), fontSize = 13.sp)
                         Spacer(Modifier.height(12.dp))
-                        Surface(modifier = Modifier.size(62.dp).clickable { toggleAssistant() }, shape = CircleShape, color = Color(0xFF873BEB), border = BorderStroke(1.dp, Color(0xFFE0B5FF)), shadowElevation = 16.dp) {
+                        Surface(modifier = Modifier.size(62.dp).clickable { toggleAssistant() }, shape = CircleShape, color = Color(0xFF55D6C2), border = BorderStroke(1.dp, Color(0xFF071311)), shadowElevation = 16.dp) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.Mic, contentDescription = "Включить Алису", tint = Color.White, modifier = Modifier.size(29.dp))
                             }
@@ -253,13 +211,13 @@ class MainActivity : ComponentActivity() {
 
                     if (selectedTab != "Главная") {
                         Surface(
-                            modifier = Modifier.fillMaxSize().padding(top = 86.dp, bottom = 92.dp, start = 16.dp, end = 16.dp),
-                            shape = RoundedCornerShape(28.dp),
-                            color = Color(0xFF100B25).copy(alpha = 0.96f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                            modifier = Modifier.fillMaxSize().padding(bottom = 80.dp),
+                            shape = RoundedCornerShape(0.dp),
+                            color = Color(0xFF10191E),
+                            border = BorderStroke(0.dp, Color.Transparent)
                         ) {
                             Column(
-                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 22.dp, vertical = 22.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 if (featurePage != null) {
@@ -281,7 +239,7 @@ class MainActivity : ComponentActivity() {
                                         musicActions.chunked(2).forEach { pair ->
                                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 pair.forEach { (label, command) ->
-                                                    Surface(modifier = Modifier.weight(1f).height(72.dp).clickable { runQuickCommand(command) }, shape = RoundedCornerShape(20.dp), color = Color(0xFF30204F), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f))) {
+                                                    Surface(modifier = Modifier.weight(1f).height(72.dp).clickable { runQuickCommand(command) }, shape = RoundedCornerShape(20.dp), color = Color(0xFF1B2A30), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f))) {
                                                         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                                                             Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color(0xFFD8B6FF), modifier = Modifier.size(21.dp))
                                                             Spacer(Modifier.height(5.dp))
@@ -332,7 +290,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                         if (!localAiReady) {
-                                            Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF21183B), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f))) {
+                                            Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF172229), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f))) {
                                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                                     Text("ЛОКАЛЬНЫЙ ИИ", color = Color.White, fontWeight = FontWeight.Bold)
                                                     if (modelDownloadActive) {
@@ -357,7 +315,7 @@ class MainActivity : ComponentActivity() {
 
                     NavigationBar(
                         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
-                        containerColor = Color(0xFF0D091C).copy(alpha = 0.96f),
+                        containerColor = Color(0xFF0D171B),
                         contentColor = Color.White
                     ) {
                         listOf(
@@ -370,10 +328,10 @@ class MainActivity : ComponentActivity() {
                                 icon = { Icon(icon, contentDescription = label) },
                                 label = { Text(label, fontSize = 11.sp) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color(0xFFD9B8FF),
+                                    selectedIconColor = Color(0xFF55D6C2),
                                     selectedTextColor = Color(0xFFD9B8FF),
-                                    indicatorColor = Color(0xFF43256E),
-                                    unselectedIconColor = Color(0xFF9B8BB7),
+                                    indicatorColor = Color(0xFF1E3938),
+                                    unselectedIconColor = Color(0xFF82949A),
                                     unselectedTextColor = Color(0xFF9B8BB7)
                                 )
                             )
