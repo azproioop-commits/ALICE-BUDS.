@@ -32,6 +32,7 @@ fun AliceFeaturePage(
     var refresh by remember { mutableIntStateOf(0) }
     var reminderText by remember { mutableStateOf("") }
     var reminderMinutes by remember { mutableStateOf("20") }
+    var showNotificationAccessHelp by remember { mutableStateOf(false) }
     val prefs = context.getSharedPreferences("alice_personal_features", Context.MODE_PRIVATE)
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -94,13 +95,52 @@ fun AliceFeaturePage(
                 PageCard("Голос и речь")
                 PageAction("Говори спокойнее") { onCommand("говори спокойнее") }
                 PageAction("Говори быстрее") { onCommand("говори быстрее") }
-                PageCard("Доступы Android")
-                PageAction("Открыть доступ к чтению уведомлений") {
+                PageCard(
+                    if (YandexMusicNotificationListener.hasAccess(context)) {
+                        "✓ Чтение уведомлений разрешено"
+                    } else {
+                        "Чтение уведомлений пока не разрешено"
+                    }
+                )
+                PageAction("Настроить доступ к уведомлениям") {
+                    showNotificationAccessHelp = true
+                }
+                PageAction("Открыть системный список доступа") {
                     try {
                         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     } catch (_: Exception) {
-                        context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        showNotificationAccessHelp = true
                     }
+                }
+                if (showNotificationAccessHelp) {
+                    AlertDialog(
+                        onDismissRequest = { showNotificationAccessHelp = false },
+                        title = { Text("Разрешение HyperOS") },
+                        text = {
+                            Text(
+                                "HyperOS может блокировать специальные разрешения для приложений, установленных не из магазина. " +
+                                "Открой сведения о ALICE BUDS, нажми ⋮, выбери «Разрешить ограниченные настройки». " +
+                                "Затем вернись сюда и открой системный список доступа к уведомлениям, найди ALICE BUDS и включи разрешение."
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showNotificationAccessHelp = false
+                                try {
+                                    val details = Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        android.net.Uri.parse("package:" + context.packageName)
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(details)
+                                } catch (_: Exception) {
+                                    context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
+                            }) { Text("Открыть сведения о приложении") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showNotificationAccessHelp = false }) { Text("Закрыть") }
+                        }
+                    )
                 }
                 PageCard("Функции")
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -108,14 +148,6 @@ fun AliceFeaturePage(
                     Switch(checked = filter, onCheckedChange = { filter = it; PersonalAssistantFeatures.toggleNotificationFilter(context, it) })
                 }
                 PageCard("ALICE BUDS · настройки хранятся на устройстве")
-            }
-            "Музыка" -> {
-                listOf("Включить Яндекс Музыку" to "включи яндекс музыку", "Пауза" to "пауза", "Следующий трек" to "дальше", "Предыдущий трек" to "назад", "Громче" to "громче", "Тише" to "тише").forEach { (label, cmd) -> PageAction(label) { onCommand(cmd) } }
-            }
-            "Игры" -> {
-                PageCard("🎮 Наши мини-игры")
-                PageAction("Крестики-нолики") { onCommand("открой крестики нолики") }
-                PageCard("Игровой экран появится здесь после подключения игрового модуля.")
             }
             else -> PageCard("Раздел готовится.")
         }
