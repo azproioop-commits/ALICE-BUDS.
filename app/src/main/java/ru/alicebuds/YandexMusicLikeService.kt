@@ -47,6 +47,14 @@ class YandexMusicLikeService : AccessibilityService() {
         return false
     }
 
+    private fun scheduleMyWaveNavigation() {
+        mainHandler.postDelayed({
+            if (rootInActiveWindow?.packageName?.toString() == "ru.yandex.music") {
+                clickVisibleLabel("моя волна")
+            }
+        }, 1500L)
+    }
+
     private fun scheduleLikedNavigation() {
         mainHandler.postDelayed({
             if (rootInActiveWindow?.packageName?.toString() != "ru.yandex.music") return@postDelayed
@@ -89,6 +97,24 @@ class YandexMusicLikeService : AccessibilityService() {
     companion object {
         @Volatile private var active: YandexMusicLikeService? = null
         fun requestLike(): String = active?.clickCurrentTrackLike() ?: "disabled"
+
+        fun openMyWave(context: Context): String {
+            val launch = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("yandexmusic://radio/user/onyourwave?play=true"))
+                .setPackage("ru.yandex.music")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            return try {
+                context.startActivity(launch)
+                active?.scheduleMyWaveNavigation()
+                "started"
+            } catch (_: Exception) {
+                val fallback = context.packageManager.getLaunchIntentForPackage("ru.yandex.music")
+                    ?: return "missing"
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                context.startActivity(fallback)
+                active?.scheduleMyWaveNavigation()
+                "fallback"
+            }
+        }
 
         fun openLikedTracks(context: Context): String {
             val service = active ?: return "disabled"
