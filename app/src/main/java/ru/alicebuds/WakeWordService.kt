@@ -618,11 +618,43 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun playYandexTrack(query: String) {
-        speak("Ищу в Яндекс Музыке: $query")
+        val cleanQuery = query.trim()
+        if (cleanQuery.isBlank()) {
+            speak("Назови название песни или исполнителя")
+            return
+        }
+        speak("Ищу в Яндекс Музыке: $cleanQuery")
         thread(name = "AliceYandexMusicSearch") {
+            // Keep the current app (for example a game) in foreground whenever
+            // Yandex exposes an active media session that accepts voice search.
+            if (YandexMusicPlayback.hasActiveSession(this@WakeWordService)) {
+                val before = YandexMusicPlayback.currentTrack(this@WakeWordService)
+                val accepted = YandexMusicPlayback.playFromSearch(this@WakeWordService, cleanQuery)
+                if (accepted) {
+                    var updatedTrack: String? = null
+                    for (attempt in 0 until 10) {
+                        Thread.sleep(500L)
+                        val current = YandexMusicPlayback.currentTrack(this@WakeWordService)
+                        if (!current.isNullOrBlank() && current != before) {
+                            updatedTrack = current
+                            break
+                        }
+                    }
+                    if (!updatedTrack.isNullOrBlank()) {
+                        speak("Включаю $updatedTrack")
+                    } else {
+                        speak("Яндекс Музыка не подтвердила поиск в фоне. Не переключаю тебя из текущего приложения. Открой Яндекс Музыку один раз и повтори команду.")
+                    }
+                } else {
+                    speak("Не удалось передать поиск в Яндекс Музыку в фоне")
+                }
+                return@thread
+            }
+
+            // No accessible Yandex session: resolve a track and launch Yandex.
             var connection: HttpURLConnection? = null
             try {
-                val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+                val encoded = java.net.URLEncoder.encode(cleanQuery, "UTF-8")
                 val url = URL("https://api.music.yandex.net/search?text=$encoded&type=track&page=0")
                 connection = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
@@ -631,45 +663,69 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     setRequestProperty("Accept", "application/json")
                     setRequestProperty("User-Agent", "YandexMusicAndroid/24023621")
                 }
-                if (connection.responseCode !in 200..299) throw IllegalStateException("search http ${connection.responseCode}")
+                if (connection.responseCode !in 200..299) throw IllegalStateException("search http " + connection.responseCode)
                 val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 val root = JSONObject(body)
                 val result = root.optJSONObject("result") ?: root
-                val tracks = result.optJSONObject("tracks")
-                val results = tracks?.optJSONArray("results")
+                val results = result.optJSONObject("tracks")?.optJSONArray("results")
                 if (results == null || results.length() == 0) {
                     speak("Не нашла такую песню в Яндекс Музыке")
                     return@thread
                 }
-                val normalizedQuery = query.lowercase(Locale("ru")).replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
+
+                fun normalize(value: String): String =
+                    value.lowercase(Locale("ru"))
+                        .replace('ё', 'е')
+                        .replace(Regex("[^A-Za-zА-Яа-яЁё0-9 ]"), " ")
+                        .replace(Regex("\\s+"), " ")
+                        .trim()
+
+                val wanted = normalize(cleanQuery)
+                val wantedTokens = wanted.split(" ").filter { it.length > 1 }.toSet()
                 var selected: JSONObject? = null
+                var bestScore = 0.0
+                var secondScore = 0.0
                 for (i in 0 until results.length()) {
                     val item = results.optJSONObject(i) ?: continue
                     val title = item.optString("title", "")
                     val artists = item.optJSONArray("artists")
-                    val artistName = if (artists != null && artists.length() > 0) artists.optJSONObject(0)?.optString("name", "") ?: "" else ""
-                    val candidate = "$artistName $title".lowercase(Locale("ru"))
-                        .replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
-                    if (candidate == normalizedQuery || normalizedQuery.contains(candidate) || candidate.contains(normalizedQuery)) {
+                    val artistName = if (artists != null && artists.length() > 0)
+                        artists.optJSONObject(0)?.optString("name", "") ?: "" else ""
+                    val candidate = normalize("$artistName $title")
+                    val candidateTokens = candidate.split(" ").filter { it.length > 1 }.toSet()
+                    val overlap = if (wantedTokens.isEmpty()) 0.0 else
+                        wantedTokens.intersect(candidateTokens).size.toDouble() / wantedTokens.size
+                    val score = when {
+                        candidate == wanted -> 1.0
+                        candidate.contains(wanted) || wanted.contains(candidate) -> 0.96
+                        else -> overlap
+                    }
+                    if (score > bestScore) {
+                        secondScore = bestScore
+                        bestScore = score
                         selected = item
-                        break
+                    } else if (score > secondScore) {
+                        secondScore = score
                     }
                 }
-                if (selected == null) selected = results.optJSONObject(0)
-                val track = selected ?: run {
-                    speak("Не получилось выбрать песню")
+                if (selected == null || bestScore < 0.55 || (bestScore < 0.85 && bestScore - secondScore < 0.12)) {
+                    speak("Нашла несколько похожих вариантов. Назови песню вместе с исполнителем точнее")
                     return@thread
                 }
+
+                val track = selected
                 val trackId = track.optString("id", "")
                 val albums = track.optJSONArray("albums")
-                val albumId = if (albums != null && albums.length() > 0) albums.optJSONObject(0)?.optString("id", "") ?: "" else ""
+                val albumId = if (albums != null && albums.length() > 0)
+                    albums.optJSONObject(0)?.optString("id", "") ?: "" else ""
                 if (trackId.isBlank() || albumId.isBlank()) {
                     speak("Нашла песню, но не смогла открыть её в приложении")
                     return@thread
                 }
                 val title = track.optString("title", "эту песню")
                 val artists = track.optJSONArray("artists")
-                val artist = if (artists != null && artists.length() > 0) artists.optJSONObject(0)?.optString("name", "") ?: "" else ""
+                val artist = if (artists != null && artists.length() > 0)
+                    artists.optJSONObject(0)?.optString("name", "") ?: "" else ""
                 val deepLink = Uri.parse("yandexmusic://album/$albumId/track/$trackId?play=true")
                 val intent = Intent(Intent.ACTION_VIEW, deepLink)
                     .setPackage("ru.yandex.music")
@@ -678,9 +734,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     startActivity(intent)
                     speak("Включаю $title, $artist")
                 } catch (_: Exception) {
-                    val webLink = Uri.parse("https://music.yandex.ru/album/$albumId/track/$trackId?play=true")
-                    startActivity(Intent(Intent.ACTION_VIEW, webLink).setPackage("ru.yandex.music").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    speak("Открываю $title, $artist")
+                    speak("Не получилось открыть выбранную песню в Яндекс Музыке")
                 }
             } catch (_: Exception) {
                 speak("Не удалось найти песню. Проверь подключение к интернету и попробуй ещё раз")
@@ -1072,9 +1126,22 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun sendMediaKey(keyCode: Int) {
-        val audio = getSystemService(AudioManager::class.java)
-        audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
-        audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
+        val handledByYandex = when (keyCode) {
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> YandexMusicPlayback.play(this)
+            android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> YandexMusicPlayback.pause(this)
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                if (YandexMusicPlayback.isPlaying(this)) YandexMusicPlayback.pause(this)
+                else YandexMusicPlayback.play(this)
+            }
+            android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> YandexMusicPlayback.next(this)
+            android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> YandexMusicPlayback.previous(this)
+            else -> false
+        }
+        if (!handledByYandex) {
+            val audio = getSystemService(AudioManager::class.java)
+            audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
+            audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
+        }
     }
 
     // Short confirmation that a recognized command reached the assistant.
