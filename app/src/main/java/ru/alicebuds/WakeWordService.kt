@@ -635,6 +635,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
         speak("Ищу в Яндекс Музыке: $cleanQuery")
         thread(name = "AliceYandexMusicSearch") {
+            if (!YandexMusicNotificationListener.hasAccess(this@WakeWordService)) {
+                speak("Чтобы управлять Яндекс Музыкой без переключения экрана, разреши доступ к уведомлениям для ALICE BUDS. Открываю настройки.")
+                openIntent(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), "Не получилось открыть настройки доступа к уведомлениям")
+                return@thread
+            }
             // Keep the current app (for example a game) in foreground whenever
             // Yandex exposes an active media session that accepts voice search.
             if (YandexMusicPlayback.hasActiveSession(this@WakeWordService)) {
