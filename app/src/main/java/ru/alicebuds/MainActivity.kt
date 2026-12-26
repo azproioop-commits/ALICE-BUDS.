@@ -49,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 private val GlassWhite = Color.White.copy(alpha = 0.13f)
 private val GlassBorder = Color.White.copy(alpha = 0.27f)
@@ -91,6 +94,8 @@ private fun AssistantOrb(isActive: Boolean, onClick: () -> Unit) {
 class MainActivity : ComponentActivity() {
     private var assistantEnabled by mutableStateOf(false)
     private var localAiReady by mutableStateOf(false)
+    private var updateDownloading by mutableStateOf(false)
+    private var updateProgress by mutableStateOf(0f)
 
     override fun onResume() {
         super.onResume()
@@ -205,10 +210,42 @@ class MainActivity : ComponentActivity() {
                         }
                         if (update != null) {
                             Spacer(Modifier.height(10.dp))
-                            TextButton(
-                                onClick = { update?.downloadUrl?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
-                            ) {
-                                Text("Доступно обновление · ${update?.version}", color = Color(0xFFD8C9FF), fontSize = 12.sp)
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                TextButton(
+                                    enabled = !updateDownloading,
+                                    onClick = {
+                                        val available = update ?: return@TextButton
+                                        if (!UpdateChecker.canInstallPackages(this@MainActivity)) {
+                                            UpdateChecker.openInstallPermissionSettings(this@MainActivity)
+                                            Toast.makeText(this@MainActivity, "Разреши установку неизвестных приложений для ALICE BUDS, затем нажми «Обновить» ещё раз", Toast.LENGTH_LONG).show()
+                                        } else {
+                                            updateDownloading = true
+                                            updateProgress = 0f
+                                            CoroutineScope(Dispatchers.Main).launch {
+                                                try {
+                                                    val apk = UpdateChecker.download(this@MainActivity, available) { downloaded, total ->
+                                                        if (total > 0L) updateProgress = downloaded.toFloat() / total.toFloat()
+                                                    }
+                                                    UpdateChecker.install(this@MainActivity, apk)
+                                                } catch (error: Exception) {
+                                                    Toast.makeText(this@MainActivity, "Ошибка обновления: ${error.message ?: "не удалось скачать APK"}", Toast.LENGTH_LONG).show()
+                                                } finally {
+                                                    updateDownloading = false
+                                                }
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        if (updateDownloading) "Скачиваю обновление… ${(updateProgress * 100).toInt()}%"
+                                        else "Обновить до ${update?.version}",
+                                        color = Color(0xFFD8C9FF),
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                if (updateDownloading) {
+                                    LinearProgressIndicator(progress = { updateProgress }, modifier = Modifier.fillMaxWidth(0.55f))
+                                }
                             }
                         }
 
