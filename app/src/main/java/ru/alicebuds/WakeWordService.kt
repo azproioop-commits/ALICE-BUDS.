@@ -632,10 +632,17 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 val accepted = YandexMusicPlayback.playFromSearch(this@WakeWordService, cleanQuery)
                 if (accepted) {
                     var updatedTrack: String? = null
+                    val queryWords = cleanQuery.lowercase(Locale("ru"))
+                        .replace('ё', 'е')
+                        .split(Regex("[^A-Za-zА-Яа-яЁё0-9]+"))
+                        .filter { it.length > 1 }
                     for (attempt in 0 until 10) {
                         Thread.sleep(500L)
                         val current = YandexMusicPlayback.currentTrack(this@WakeWordService)
-                        if (!current.isNullOrBlank() && current != before) {
+                        val normalizedCurrent = current.orEmpty().lowercase(Locale("ru")).replace('ё', 'е')
+                        val matchesRequestedTrack = queryWords.isNotEmpty() &&
+                            queryWords.all { normalizedCurrent.contains(it) }
+                        if (!current.isNullOrBlank() && (current != before || matchesRequestedTrack)) {
                             updatedTrack = current
                             break
                         }
