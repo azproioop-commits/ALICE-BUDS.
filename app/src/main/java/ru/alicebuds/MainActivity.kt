@@ -325,8 +325,6 @@ class MainActivity : ComponentActivity() {
                     ) {
                         listOf(
                             Triple("Главная", Icons.Rounded.Home, "Главная"),
-                            Triple("Игры", Icons.Rounded.SportsEsports, "Игры"),
-                            Triple("Музыка", Icons.Rounded.MusicNote, "Музыка"),
                             Triple("Ещё", Icons.Rounded.GridView, "Ещё")
                         ).forEach { (label, icon, key) ->
                             NavigationBarItem(
@@ -373,20 +371,28 @@ class MainActivity : ComponentActivity() {
 
     private fun requestAssistantRole() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val roleManager = getSystemService(RoleManager::class.java)
-            if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
-                if (roleManager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
-                    Toast.makeText(this, "ALICE BUDS уже выбрана помощником Android", Toast.LENGTH_LONG).show()
-                } else {
-                    assistantRoleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
+            try {
+                val roleManager = getSystemService(RoleManager::class.java)
+                if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                    if (roleManager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+                        Toast.makeText(this, "ALICE BUDS уже выбрана помощником Android", Toast.LENGTH_LONG).show()
+                    } else {
+                        assistantRoleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
+                    }
+                    return
                 }
-                return
+            } catch (_: Exception) {
+                // Some OEM builds do not expose the assistant role picker correctly.
             }
         }
         try {
             startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+            Toast.makeText(this, "В настройках выбери «Цифровой помощник» и ALICE BUDS", Toast.LENGTH_LONG).show()
         } catch (_: Exception) {
-            Toast.makeText(this, "Открой настройки приложений по умолчанию и выбери цифрового помощника", Toast.LENGTH_LONG).show()
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Exception) {}
+            Toast.makeText(this, "Открой настройки приложений по умолчанию и выбери ALICE BUDS помощником", Toast.LENGTH_LONG).show()
         }
     }
 
