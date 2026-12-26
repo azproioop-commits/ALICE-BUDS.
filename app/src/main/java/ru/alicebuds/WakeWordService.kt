@@ -327,6 +327,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 command.contains("расскажи о своих возможностях") -> {
                 speak("Я управляю Яндекс Музыкой, запоминаю музыкальные привычки и могу назвать текущий трек. Переключаю шумоподавление и прозрачность, сообщаю состояние Bluetooth-наушников. По запросу читаю уведомления, рассказываю погоду и новости, составляю ежедневную сводку. Можно продолжать разговор до минуты после последней реплики. Также веду локальную память по твоей команде, ставлю напоминания, переключаю режимы, проверяю состояние приложения, меняю подачу голоса, открываю системные настройки звука и запускаю навигацию. Скажи: Алиса, прочитай уведомления; Алиса, мой контекст; или Алиса, ежедневная сводка.")
             }
+            command.contains("включи мою волну") || command.contains("запусти мою волну") ||
+                command == "моя волна" || command == "волну" -> openYandexMyWave()
+            command.contains("включи мои любимые") || command.contains("включи мою коллекцию") ||
+                command.contains("включи мне нравится") || command.contains("включи понравившиеся") ||
+                command.contains("мои лайки") || command == "мне нравится" -> openYandexLikedTracks()
             command.contains("поставь лайк") || command.contains("лайкни песню") ||
                 command.contains("добавь в понравившиеся") || command.contains("добавь в любимые") ||
                 command.contains("мне нравится эта песня") || command == "лайк" -> {
@@ -658,26 +663,47 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun openMyMusic() {
-        val playlistUrl = "https://music.yandex.ru/playlists/lk.ae821a38-b31c-46a2-b2cc-7ed38c5a01fb"
-        val playlistIntent = Intent(Intent.ACTION_VIEW, Uri.parse(playlistUrl))
-            .setPackage("ru.yandex.music")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            startActivity(playlistIntent)
-            // Даём приложению время открыть личный плейлист и создать media session.
-            thread {
-                Thread.sleep(2600)
-                sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
-            }
-        } catch (_: Exception) {
-            if (launchFirst("ru.yandex.music")) {
-                thread {
-                    Thread.sleep(1800)
+        // Generic "включи музыку" now starts the personal Wave instead of a
+        // hard-coded playlist belonging to a single account.
+        openYandexMyWave()
+    }
+
+    private fun openYandexMyWave() {
+        when (YandexMusicLikeService.openMyWave(this)) {
+            "started" -> {
+                speak("Запускаю твою Мою волну")
+                thread(name = "AliceYandexWavePlay") {
+                    Thread.sleep(2300)
                     sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
                 }
-            } else {
-                speak("Не нашла установленное приложение Яндекс Музыка")
             }
+            "fallback" -> {
+                speak("Открыла Яндекс Музыку. Переключаю на Мою волну")
+                thread(name = "AliceYandexWaveFallback") {
+                    Thread.sleep(2100)
+                    sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+                }
+            }
+            else -> speak("Не нашла установленное приложение Яндекс Музыка")
+        }
+    }
+
+    private fun openYandexLikedTracks() {
+        when (YandexMusicLikeService.openLikedTracks(this)) {
+            "started" -> {
+                speak("Открываю твою коллекцию Мне нравится")
+                thread(name = "AliceYandexLikedPlay") {
+                    // Accessibility navigation opens Collection, then the liked
+                    // playlist. Start playback after those screen transitions.
+                    Thread.sleep(2500)
+                    sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+                }
+            }
+            "disabled" -> {
+                speak("Чтобы открыть Мне нравится, включи службу ALICE BUDS в специальных возможностях Android")
+                openIntent(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS), "Не получилось открыть специальные возможности")
+            }
+            else -> speak("Не нашла установленное приложение Яндекс Музыка")
         }
     }
 
