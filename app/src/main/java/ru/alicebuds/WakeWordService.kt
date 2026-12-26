@@ -136,7 +136,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                         publishAssistantState("hearing")
                         handleRecognized(phrase, phraseAudio)
                         thread(name = "AliceListeningState") {
-                            Thread.sleep(700)
+                            Thread.sleep(1500)
                             if (currentUiState == "hearing" && running) publishAssistantState("listening")
                         }
                     }
