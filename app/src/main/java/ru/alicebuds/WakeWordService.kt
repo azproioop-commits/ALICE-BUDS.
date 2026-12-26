@@ -334,9 +334,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 "любимую музыку", "мои любимые песни", "мои любимые треки",
                 "любимые песни", "любимые треки", "мои лайки",
                 "понравившиеся песни", "понравившиеся треки",
-                "плейлист мне нравится", "мне нравится", "мою коллекцию",
+                "плейлист мне нравится", "включи мне нравится", "мою коллекцию",
                 "мои любимые", "включи лайкнутые"
-            ).any { command.contains(it) } -> openYandexLikedTracks()
+            ).any { command.contains(it) } || command == "мне нравится" -> openYandexLikedTracks()
 
             // My Wave: recommendations and radio-style requests.
             listOf(
