@@ -356,6 +356,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     .removePrefix("найди песню ").removePrefix("найди трек ").trim()
                 if (query.isNotBlank()) playYandexTrack(query) else speak("Назови исполнителя и песню")
             }
+            command.contains("мою волну") || command == "включи волну" || command == "моя волна" || command == "волну" -> {
+                openMyWave()
+            }
             command.startsWith("включи ") && !listOf("включи музыку", "включи яндекс музыку", "включи мою музыку", "включи плейлист", "включи радио", "включи звук").any { command.startsWith(it) } -> {
                 val query = command.removePrefix("включи ").trim()
                 if (query.isNotBlank()) playYandexTrack(query) else speak("Назови исполнителя и песню")
@@ -653,6 +656,21 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 speak("Не удалось найти песню. Проверь подключение к интернету и попробуй ещё раз")
             } finally {
                 connection?.disconnect()
+            }
+        }
+    }
+
+    private fun openMyWave() {
+        speak("Включаю твою волну")
+        val waveIntent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("https://music.yandex.ru/radio/user")
+        ).setPackage("ru.yandex.music").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(waveIntent)
+        } catch (_: Exception) {
+            if (!launchFirst("ru.yandex.music")) {
+                speak("Не нашла установленное приложение Яндекс Музыка")
             }
         }
     }
