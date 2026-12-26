@@ -1141,15 +1141,18 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 return
             }
             ttsReady = true
-            // Prefer an installed Russian voice explicitly marked as female.
-            // If the TTS engine does not expose gender metadata, use a slightly
-            // brighter pitch and measured pace as a safe fallback.
+            // Prefer a high-quality Russian voice. Gender labels are unreliable:
+            // choosing a voice only because its metadata says "female" can select a
+            // low-quality or robotic voice. Prefer a high-quality locally installed
+            // voice first, then fall back to the best Russian voice the engine exposes.
             val russianVoices = engine?.voices?.filter { it.locale.language == "ru" }.orEmpty()
-            val femaleVoice = russianVoices.firstOrNull { voice ->
-                val metadata = (voice.name + " " + voice.features.joinToString(" ")).lowercase(Locale.ROOT)
-                metadata.contains("female") || metadata.contains("feminine") || metadata.contains("жен")
+            val localRussianVoices = russianVoices.filter { voice ->
+                voice.features.none { it.equals(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS, true) ||
+                    it.equals("networkTts", true) }
             }
-            if (femaleVoice != null) engine?.voice = femaleVoice
+            val bestVoice = (localRussianVoices.ifEmpty { russianVoices })
+                .maxByOrNull { it.quality }
+            if (bestVoice != null) engine?.voice = bestVoice
             val mode = PersonalAssistantFeatures.currentMode(this)
             engine?.setSpeechRate(PersonalAssistantFeatures.speechRate(this, mode))
             engine?.setPitch(PersonalAssistantFeatures.speechPitch(this, mode))
