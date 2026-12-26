@@ -63,7 +63,8 @@ private val GlassBorder = Color.White.copy(alpha = 0.27f)
 private val Violet = Color(0xFFB99BFF)
 
 @Composable
-private fun AssistantOrb(isActive: Boolean, onClick: () -> Unit) {
+private fun AssistantOrb(state: String, onClick: () -> Unit) {
+    val isActive = state != "off" && state != "error"
     val transition = rememberInfiniteTransition(label = "alice-orb")
     val pulse by transition.animateFloat(
         initialValue = 0.97f, targetValue = if (isActive) 1.035f else 1.012f,
@@ -80,9 +81,14 @@ private fun AssistantOrb(isActive: Boolean, onClick: () -> Unit) {
         animationSpec = infiniteRepeatable(tween(1700), RepeatMode.Reverse),
         label = "orb-glow"
     )
+    val voiceMotion by transition.animateFloat(
+        initialValue = -2f, targetValue = if (state == "hearing" || state == "speaking") 2f else 0.8f,
+        animationSpec = infiniteRepeatable(tween(if (state == "hearing" || state == "speaking") 420 else 2600), RepeatMode.Reverse),
+        label = "voice-motion"
+    )
 
     Canvas(
-        Modifier.size(270.dp).scale(pulse).clickable(onClick = onClick)
+        Modifier.size(270.dp).graphicsLayer { translationY = voiceMotion.dp.toPx() }.scale(pulse).clickable(onClick = onClick)
     ) {
         val cx = size.width / 2f
         val cy = size.height / 2f
@@ -203,12 +209,24 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Color(0xFF090713), surface = Color(0xFF211A35))) {
                 var showCommands by remember { mutableStateOf(false) }
+                var showQuickCommands by remember { mutableStateOf(true) }
+                val quickCommands = remember {
+                    listOf(
+                        Triple("Моя волна", Icons.Rounded.MusicNote, "включи мою волну"),
+                        Triple("Мне нравится", Icons.Rounded.Headphones, "включи мне нравится"),
+                        Triple("Следующий трек", Icons.Rounded.PlayArrow, "следующий трек"),
+                        Triple("Пауза", Icons.Rounded.AccessTime, "поставь на паузу"),
+                        Triple("Который час?", Icons.Rounded.AccessTime, "который час"),
+                        Triple("Открой Telegram", Icons.Rounded.GridView, "открой Telegram")
+                    ).shuffled().take(4)
+                }
                 var selectedTab by remember { mutableStateOf("Главная") }
                 var featurePage by remember { mutableStateOf<String?>(null) }
                 var modelDownloadActive by remember { mutableStateOf(false) }
                 var modelDownloaded by remember { mutableLongStateOf(0L) }
                 var modelTotal by remember { mutableLongStateOf(0L) }
                 var update by remember { mutableStateOf<UpdateInfo?>(null) }
+                var assistantState by remember { mutableStateOf("off") }
                 val ambient = rememberInfiniteTransition(label = "liquid-background")
                 val drift by ambient.animateFloat(
                     initialValue = -1f, targetValue = 1f,
@@ -219,9 +237,12 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     while (true) {
                         localAiReady = LocalAiBridge.isModelReady(this@MainActivity)
+                        assistantState = getSharedPreferences(WakeWordService.STATE_PREFS, MODE_PRIVATE)
+                            .getString(WakeWordService.STATE_KEY, "off") ?: "off"
+                        assistantEnabled = assistantState != "off" && assistantState != "error"
                         val progress = getSharedPreferences(ModelDownloadService.PROGRESS_PREFS, MODE_PRIVATE)
                         modelDownloadActive = progress.getBoolean("active", false)
-                        modelDownloaded = progress.getLong("downloaded", java.io.File(filesDir, "qwen2.5-1.5b-instruct-q4_k_m.gguf.part").length())
+                        modelDownloaded = progress.getLong("downloaded", java.io.File(filesDir, "Qwen3-4B-Instruct-2507-Q4_K_M.gguf.part").length())
                         modelTotal = progress.getLong("total", 0L)
                         delay(1000)
                     }
@@ -260,21 +281,22 @@ class MainActivity : ComponentActivity() {
 }
                     }
 
+                    if (selectedTab == "Главная") {
                     Column(
-                        Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 22.dp).padding(bottom = 112.dp),
+                        Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 166.dp, bottom = 100.dp, start = 22.dp, end = 22.dp).verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text("Твой умный помощник", color = Color(0xFFCFC3E8), fontSize = 14.sp)
                         Text("в наушниках ♡", color = Color(0xFFCFC3E8), fontSize = 12.sp)
                         Spacer(Modifier.height(5.dp))
-                        AssistantOrb(isActive = assistantEnabled) { toggleAssistant() }
+                        AssistantOrb(state = assistantState) { toggleAssistant() }
                         Spacer(Modifier.height(2.dp))
                         Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF39245F).copy(alpha = 0.94f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))) {
-                            Text(if (assistantEnabled) "Привет! Я слушаю тебя ♡" else "Привет! Чем займёмся?", Modifier.padding(horizontal = 23.dp, vertical = 12.dp), color = Color.White, fontSize = 14.sp)
+                            Text(when (assistantState) { "listening" -> "Я слушаю тебя ♡"; "hearing" -> "Слышу тебя…"; "speaking" -> "Отвечаю…"; "error" -> "Проверь доступ к микрофону"; else -> "Привет! Чем займёмся?" }, Modifier.padding(horizontal = 23.dp, vertical = 12.dp), color = Color.White, fontSize = 14.sp)
                         }
                         Spacer(Modifier.height(9.dp))
-                        Text(if (assistantEnabled) "Скажи «Алиса»" else "Нажми на микрофон, чтобы начать", color = Color(0xFFD4C8F1), fontSize = 13.sp)
+                        Text(when (assistantState) { "listening" -> "Скажи «Алиса»"; "hearing" -> "Распознаю твою речь"; "speaking" -> "Сейчас отвечу"; else -> "Нажми на микрофон, чтобы начать" }, color = Color(0xFFD4C8F1), fontSize = 13.sp)
                         Spacer(Modifier.height(12.dp))
                         Surface(modifier = Modifier.size(62.dp).clickable { toggleAssistant() }, shape = CircleShape, color = Color(0xFF873BEB), border = BorderStroke(1.dp, Color(0xFFE0B5FF)), shadowElevation = 16.dp) {
                             Box(contentAlignment = Alignment.Center) {
@@ -296,6 +318,33 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
+                        Spacer(Modifier.height(18.dp))
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Быстрые команды", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                if (showQuickCommands) "⌃" else "⌄",
+                                modifier = Modifier.clip(CircleShape).clickable { showQuickCommands = !showQuickCommands }.padding(horizontal = 12.dp, vertical = 4.dp),
+                                color = Color(0xFFD8B6FF),
+                                fontSize = 23.sp
+                            )
+                        }
+                        if (showQuickCommands) {
+                            quickCommands.chunked(2).forEach { commandRow ->
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    commandRow.forEach { (label, icon, command) ->
+                                        GlassCommand(label, icon) { runQuickCommand(command) }
+                                    }
+                                    if (commandRow.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
                         if (update != null) {
                             Spacer(Modifier.height(10.dp))
                             TextButton(
@@ -304,6 +353,8 @@ class MainActivity : ComponentActivity() {
                                 Text("Доступно обновление · ${update?.version}", color = Color(0xFFD8C9FF), fontSize = 12.sp)
                             }
                         }
+
+                    }
 
                     }
 
@@ -323,53 +374,6 @@ class MainActivity : ComponentActivity() {
                         } else {
                         Text(selectedTab, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                                 when (selectedTab) {
-                                    "Музыка" -> {
-                                        Text("Музыка", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                                        Text("Управление воспроизведением", color = Color(0xFFCFC3E8), fontSize = 13.sp)
-                                        val musicActions = listOf(
-                                            "Яндекс Музыка" to "включи яндекс музыку",
-                                            "Пауза" to "пауза",
-                                            "Следующий трек" to "дальше",
-                                            "Предыдущий трек" to "назад",
-                                            "Громче" to "громче",
-                                            "Тише" to "тише"
-                                        )
-                                        musicActions.chunked(2).forEach { pair ->
-                                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                pair.forEach { (label, command) ->
-                                                    Surface(modifier = Modifier.weight(1f).height(72.dp).clickable { runQuickCommand(command) }, shape = RoundedCornerShape(20.dp), color = Color(0xFF30204F), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f))) {
-                                                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                                                            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color(0xFFD8B6FF), modifier = Modifier.size(21.dp))
-                                                            Spacer(Modifier.height(5.dp))
-                                                            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                                        }
-                                                    }
-                                                }
-                                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                            }
-                                        }
-                                    }
-                                    "Игры" -> {
-                                        var cells by remember { mutableStateOf(List(9) { "" }) }
-                                        var xTurn by remember { mutableStateOf(true) }
-                                        val lines = listOf(listOf(0,1,2), listOf(3,4,5), listOf(6,7,8), listOf(0,3,6), listOf(1,4,7), listOf(2,5,8), listOf(0,4,8), listOf(2,4,6))
-                                        val winner = lines.firstNotNullOfOrNull { line -> cells[line[0]].takeIf { it.isNotEmpty() && it == cells[line[1]] && it == cells[line[2]] } }
-                                        Text("Мини-игры", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                                        Text(winner?.let { "Победил $it" } ?: if (cells.all { it.isNotEmpty() }) "Ничья" else "Ход: ${if (xTurn) "X" else "O"}", color = Color(0xFFCFC3E8), fontSize = 14.sp)
-                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            (0..2).forEach { row ->
-                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    (0..2).forEach { col ->
-                                                        val index = row * 3 + col
-                                                        Surface(modifier = Modifier.weight(1f).aspectRatio(1f).clickable(enabled = cells[index].isEmpty() && winner == null && cells.any { it.isEmpty() }) { cells = cells.toMutableList().also { it[index] = if (xTurn) "X" else "O" }; xTurn = !xTurn }, shape = RoundedCornerShape(16.dp), color = Color(0xFF30204F), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))) {
-                                                            Box(contentAlignment = Alignment.Center) { Text(cells[index], color = Color(0xFFE0B5FF), fontSize = 32.sp, fontWeight = FontWeight.Bold) }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        TextButton(onClick = { cells = List(9) { "" }; xTurn = true }) { Text("Новая игра", color = Color(0xFFD8B6FF)) }
-                                    }
                                     "Ещё" -> {
                                         Text("Настройки помощника и функции ALICE BUDS", color = Color(0xFFCFC3E8), fontSize = 14.sp)
                                         listOf("Профиль голоса", "Память", "Напоминания", "Режимы поведения", "Диагностика", "Настройки").forEach { page ->
@@ -396,10 +400,10 @@ class MainActivity : ComponentActivity() {
                                                         Text("Скачано ${modelDownloaded / 1_000_000L} из ${if (modelTotal > 0L) modelTotal / 1_000_000L else 0} МБ", color = Color(0xFFD7C9F0))
                                                         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = Violet)
                                                     } else {
-                                                        Text("Модель скачивается один раз и остаётся на телефоне.", color = Color(0xFFCFC3E8), fontSize = 13.sp)
+                                                        Text("Qwen3 4B · около 2,5 ГБ. Скачивается один раз, работает на телефоне без платной подписки и интернета после установки.", color = Color(0xFFCFC3E8), fontSize = 13.sp)
                                                         Button(onClick = {
                                                             ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, ModelDownloadService::class.java).setAction(ModelDownloadService.ACTION_START))
-                                                        }, modifier = Modifier.fillMaxWidth()) { Text(if (modelDownloaded > 0L) "Продолжить загрузку" else "Скачать локальный ИИ") }
+                                                        }, modifier = Modifier.fillMaxWidth()) { Text(if (modelDownloaded > 0L) "Продолжить загрузку" else "Скачать улучшенный ИИ · 2,5 ГБ") }
                                                     }
                                                 }
                                             }
@@ -418,8 +422,6 @@ class MainActivity : ComponentActivity() {
                     ) {
                         listOf(
                             Triple("Главная", Icons.Rounded.Home, "Главная"),
-                            Triple("Игры", Icons.Rounded.SportsEsports, "Игры"),
-                            Triple("Музыка", Icons.Rounded.MusicNote, "Музыка"),
                             Triple("Ещё", Icons.Rounded.GridView, "Ещё")
                         ).forEach { (label, icon, key) ->
                             NavigationBarItem(
@@ -454,13 +456,13 @@ class MainActivity : ComponentActivity() {
                                 Text("Команды Алисы", fontSize = 23.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(18.dp))
                                 CommandSection("🎵 МУЗЫКА",
-                                    "«Алиса, включи Яндекс Музыку»\n«Включи плейлист» / «давай музыку»\n«Поставь на паузу» / «продолжи»\n«Следующий трек» / «предыдущий трек»\n«Громче» / «тише» / «выключи звук»\n«Лайкни песню»")
+                                    "МОЯ ВОЛНА:\n«Алиса, включи Мою волну» / «включи радио»\n«Подбери музыку по моему вкусу» / «включи что-нибудь новое»\n\nМОЯ КОЛЛЕКЦИЯ:\n«Включи мою музыку» / «включи любимые песни»\n«Включи музыку, которая мне нравится»\n«Открой мои лайки» / «включи Мне нравится»\n\n«Включи Яндекс Музыку» — Моя волна\n«Поставь на паузу» / «продолжи»\n«Следующий трек» / «предыдущий трек»\n«Громче» / «тише» / «выключи звук»\n«Лайкни песню»")
                                 CommandSection("📱 ПРИЛОЖЕНИЯ",
                                     "«Открой Telegram» / «YouTube» / «Chrome»\n«Открой настройки» / «камеру»\n«Открой Nothing X» / «TikTok» / «Instagram»\n«Открой карты» / «почту» / «калькулятор»")
                                 CommandSection("⏰ ВРЕМЯ И ТЕЛЕФОН",
                                     "«Который час?» / «какая дата?»\n«Поставь таймер на 10 минут»\n«Сколько зарядки?»")
                                 CommandSection("📞 ЗВОНКИ И СООБЩЕНИЯ",
-                                    "«Позвони [имя контакта]»\n«Напиши СМС [номер] [текст]» — откроет черновик")
+                                    "«Позвони маме» / «набери папу»\n«Алиса, позвони [имя]» / «сделай звонок [имя]»\n«Позвони [имя и фамилия]» — если контактов несколько, уточнит\n«Напиши СМС [номер] [текст]» — откроет черновик")
                                 CommandSection("🧭 УМНЫЙ КОНТЕКСТ И СВОДКА",
                                     "«Алиса, мой контекст» — время, погода и музыка\n«Алиса, ежедневная сводка» — погода и короткая новость\n«Какая погода?» — по текущему местоположению\n«Расскажи интересный факт» / «расскажи шутку»")
                                 CommandSection("🎧 УМНЫЕ МУЗЫКАЛЬНЫЕ ПРИВЫЧКИ",

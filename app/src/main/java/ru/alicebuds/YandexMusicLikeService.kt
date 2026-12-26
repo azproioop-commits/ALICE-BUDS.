@@ -1,6 +1,10 @@
 package ru.alicebuds
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.util.ArrayDeque
@@ -14,6 +18,53 @@ class YandexMusicLikeService : AccessibilityService() {
     override fun onDestroy() {
         if (active === this) active = null
         super.onDestroy()
+    }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun clickVisibleLabel(vararg labels: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() != "ru.yandex.music") return false
+        val wanted = labels.map { it.lowercase(Locale.ROOT) }
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            val label = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
+                .joinToString(" ").lowercase(Locale.ROOT).trim()
+            if (node.isVisibleToUser && wanted.any { label == it || label.contains(it) }) {
+                var clickable: AccessibilityNodeInfo? = node
+                repeat(6) {
+                    if (clickable?.isClickable == true) {
+                        if (clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return true
+                    }
+                    clickable = clickable?.parent
+                }
+                if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        return false
+    }
+
+    private fun scheduleMyWaveNavigation() {
+        mainHandler.postDelayed({
+            if (rootInActiveWindow?.packageName?.toString() == "ru.yandex.music") {
+                clickVisibleLabel("моя волна")
+            }
+        }, 1500L)
+    }
+
+    private fun scheduleLikedNavigation() {
+        mainHandler.postDelayed({
+            if (rootInActiveWindow?.packageName?.toString() != "ru.yandex.music") return@postDelayed
+            val openedCollection = clickVisibleLabel("коллекция", "моя музыка")
+            mainHandler.postDelayed({
+                // Some Yandex Music versions expose the liked playlist directly,
+                // others show it only after opening the Collection tab.
+                clickVisibleLabel("мне нравится", "понравившиеся")
+            }, if (openedCollection) 850L else 500L)
+        }, 1100L)
     }
 
     private fun clickCurrentTrackLike(): String {
@@ -46,5 +97,36 @@ class YandexMusicLikeService : AccessibilityService() {
     companion object {
         @Volatile private var active: YandexMusicLikeService? = null
         fun requestLike(): String = active?.clickCurrentTrackLike() ?: "disabled"
+
+        fun openMyWave(context: Context): String {
+            val launch = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("yandexmusic://radio/user/onyourwave?play=true"))
+                .setPackage("ru.yandex.music")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            return try {
+                context.startActivity(launch)
+                active?.scheduleMyWaveNavigation()
+                "started"
+            } catch (_: Exception) {
+                val fallback = context.packageManager.getLaunchIntentForPackage("ru.yandex.music")
+                    ?: return "missing"
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                context.startActivity(fallback)
+                active?.scheduleMyWaveNavigation()
+                "fallback"
+            }
+        }
+
+        fun openLikedTracks(context: Context): String {
+            val service = active ?: return "disabled"
+            val launch = context.packageManager.getLaunchIntentForPackage("ru.yandex.music") ?: return "missing"
+            return try {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                context.startActivity(launch)
+                service.scheduleLikedNavigation()
+                "started"
+            } catch (_: Exception) {
+                "missing"
+            }
+        }
     }
 }

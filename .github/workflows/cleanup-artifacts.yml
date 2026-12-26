@@ -1,0 +1,36 @@
+name: Clean old APK artifacts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep the 3 newest ALICE BUDS APK artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          artifacts="$(gh api --paginate "repos/$GH_REPO/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "ALICE-BUDS-debug") | [.id, .created_at] | @tsv' | sort -k2,2r)"
+          count=0
+
+          while IFS=$'\t' read -r artifact_id created_at; do
+            [ -n "${artifact_id:-}" ] || continue
+            count=$((count + 1))
+            if [ "$count" -le 3 ]; then
+              echo "KEEP $artifact_id ($created_at)"
+            else
+              echo "DELETE $artifact_id ($created_at)"
+              gh api --method DELETE "repos/$GH_REPO/actions/artifacts/$artifact_id"
+            fi
+          done <<< "$artifacts"
+
+          echo "Cleanup complete. Kept up to 3 newest ALICE-BUDS-debug artifacts."

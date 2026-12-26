@@ -90,9 +90,12 @@ object PersonalAssistantFeatures {
     }
 
     fun speechRate(context: Context, mode: String): Float {
-        val style = prefs(context).getString(VOICE_STYLE_KEY, "normal")
-        if (mode == "ночь") return 0.82f
-        return when (style) { "bright" -> 1.05f; "calm" -> 0.88f; else -> when (mode) { "работа" -> 1.02f; "прогулка" -> 0.98f; else -> 0.94f } }
+        // Keep a natural Russian speaking pace; avoid exaggerated speed changes.
+        return when (prefs(context).getString(VOICE_STYLE_KEY, "normal")) {
+            "bright" -> 1.04f
+            "calm" -> 0.94f
+            else -> if (mode == "ночь") 0.94f else 1.0f
+        }
     }
     fun currentMode(context: Context): String = when (prefs(context).getString(MODE_KEY, "normal")) {
         "work" -> "работа"; "rest" -> "отдых"; "walk" -> "прогулка"; "night" -> "ночь"; else -> "обычный"
@@ -118,13 +121,9 @@ object PersonalAssistantFeatures {
     }
 
     fun speechPitch(context: Context, mode: String): Float {
-        return when (prefs(context).getString(VOICE_STYLE_KEY, "normal")) {
-            "bright" -> 1.12f
-            "calm" -> 1.02f
-            "low" -> 0.92f
-            "high" -> 1.18f
-            else -> if (mode == "ночь") 1.0f else 1.10f
-        }
+        // Pitch-shifting makes many Android voices sound metallic or distort vowels.
+        // Keep the voice at its native pitch for clearer Russian pronunciation.
+        return 1.0f
     }
 
     fun toggleNotificationFilter(context: Context, enabled: Boolean): String {

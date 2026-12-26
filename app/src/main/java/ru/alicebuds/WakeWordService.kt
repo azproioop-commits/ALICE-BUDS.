@@ -49,6 +49,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var lastRecordedTrack = ""
     @Volatile private var waitingForMusicOfferAnswer = false
     @Volatile private var musicOfferDeadline = 0L
+    @Volatile private var currentUiState = "off"
     private var worker: Thread? = null
     private var audioRecord: AudioRecord? = null
     private var model: Model? = null
@@ -110,6 +111,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             audioRecord = record
             if (record.state != AudioRecord.STATE_INITIALIZED) throw IllegalStateException("Не удалось открыть микрофон")
             record.startRecording()
+            publishAssistantState("listening")
             updateNotification("Готов. Скажи «Алиса» или короткую команду.")
             val buffer = ShortArray(bufferSize)
             val utteranceAudio = ByteArrayOutputStream()
@@ -130,7 +132,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     val phrase = JSONObject(rec.result).optString("text").lowercase(Locale("ru")).trim()
                     val phraseAudio = utteranceAudio.toByteArray()
                     utteranceAudio.reset()
-                    handleRecognized(phrase, phraseAudio)
+                    if (phrase.isNotBlank()) {
+                        publishAssistantState("hearing")
+                        handleRecognized(phrase, phraseAudio)
+                        thread(name = "AliceListeningState") {
+                            Thread.sleep(1500)
+                            if (currentUiState == "hearing" && running) publishAssistantState("listening")
+                        }
+                    }
                 }
                 if (waitingForCommand && SystemClock.elapsedRealtime() > commandDeadline) {
                     waitingForCommand = false
@@ -144,6 +153,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             record.stop()
             record.release()
         } catch (e: Exception) {
+            publishAssistantState("error")
             updateNotification("Ошибка: ${e.message ?: "не удалось запустить микрофон"}")
             running = false
             stopSelf()
@@ -327,6 +337,24 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 command.contains("расскажи о своих возможностях") -> {
                 speak("Я управляю Яндекс Музыкой, запоминаю музыкальные привычки и могу назвать текущий трек. Переключаю шумоподавление и прозрачность, сообщаю состояние Bluetooth-наушников. По запросу читаю уведомления, рассказываю погоду и новости, составляю ежедневную сводку. Можно продолжать разговор до минуты после последней реплики. Также веду локальную память по твоей команде, ставлю напоминания, переключаю режимы, проверяю состояние приложения, меняю подачу голоса, открываю системные настройки звука и запускаю навигацию. Скажи: Алиса, прочитай уведомления; Алиса, мой контекст; или Алиса, ежедневная сводка.")
             }
+            // Personal liked collection: accept natural variations, not one exact wake phrase.
+            listOf(
+                "музыку которая мне нравится", "музыку которая нравится",
+                "музыку что мне нравится", "мою музыку", "моя музыка",
+                "любимую музыку", "мои любимые песни", "мои любимые треки",
+                "любимые песни", "любимые треки", "мои лайки",
+                "понравившиеся песни", "понравившиеся треки",
+                "плейлист мне нравится", "включи мне нравится", "мою коллекцию",
+                "мои любимые", "включи лайкнутые"
+            ).any { command.contains(it) } || command == "мне нравится" -> openYandexLikedTracks()
+
+            // My Wave: recommendations and radio-style requests.
+            listOf(
+                "мою волну", "моя волна", "запусти волну", "включи волну",
+                "радио по моему вкусу", "музыку по моему вкусу",
+                "подбери мне музыку", "включи рекомендации",
+                "новую музыку", "что-нибудь новое", "похожую музыку"
+            ).any { command.contains(it) } -> openYandexMyWave()
             command.contains("поставь лайк") || command.contains("лайкни песню") ||
                 command.contains("добавь в понравившиеся") || command.contains("добавь в любимые") ||
                 command.contains("мне нравится эта песня") || command == "лайк" -> {
@@ -348,12 +376,22 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 speak("Ставлю музыку на паузу")
             }
             command.startsWith("включи песню ") || command.startsWith("включи трек ") ||
-                command.startsWith("поставь песню ") || command.startsWith("поставь трек ") ||
-                command.startsWith("найди песню ") || command.startsWith("найди трек ") ||
+                command.startsWith("включи композицию ") || command.startsWith("поставь песню ") ||
+                command.startsWith("поставь трек ") || command.startsWith("поставь мне песню ") ||
+                command.startsWith("воспроизведи песню ") || command.startsWith("найди песню ") ||
+                command.startsWith("найди трек ") || command.startsWith("поищи песню ") ||
+                command.startsWith("найди в яндекс музыке ") ||
+                command.startsWith("включи в яндекс музыке ") ||
                 command.startsWith("включи ") && (command.contains(" — ") || command.contains(" - ")) -> {
-                val query = command.removePrefix("включи песню ").removePrefix("включи трек ")
-                    .removePrefix("поставь песню ").removePrefix("поставь трек ")
-                    .removePrefix("найди песню ").removePrefix("найди трек ").trim()
+                val prefixes = listOf(
+                    "найди в яндекс музыке ", "включи в яндекс музыке ",
+                    "воспроизведи песню ", "поставь мне песню ",
+                    "включи композицию ", "включи песню ", "включи трек ",
+                    "поставь песню ", "поставь трек ", "найди песню ",
+                    "найди трек ", "поищи песню ", "включи "
+                )
+                val query = prefixes.firstOrNull { command.startsWith(it) }
+                    ?.let { command.removePrefix(it).trim() } ?: command.trim()
                 if (query.isNotBlank()) playYandexTrack(query) else speak("Назови исполнителя и песню")
             }
             command.startsWith("включи ") && !listOf("включи музыку", "включи яндекс музыку", "включи мою музыку", "включи плейлист", "включи радио", "включи звук").any { command.startsWith(it) } -> {
@@ -420,18 +458,23 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             command.contains("будильник") -> openIntent(Intent(android.provider.AlarmClock.ACTION_SET_ALARM), "Не получилось открыть будильник")
             command.contains("настройки") -> openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Не получилось открыть настройки")
             command.contains("блютуз") || command.contains("bluetooth") -> openIntent(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS), "Не получилось открыть Bluetooth")
-            command.startsWith("позвони ") || command.startsWith("набери ") || command.startsWith("позвони мне ") -> {
-                val requested = command.removePrefix("позвони мне ").removePrefix("позвони ").removePrefix("набери ").trim()
+            listOf("позвони ", "позвони мне ", "набери ", "наберёшь ", "наберешь ",
+                "сделай звонок ", "позвони контакту ", "позвони на номер ").any { command.startsWith(it) } -> {
+                val requested = command
+                    .removePrefix("позвони мне ").removePrefix("позвони контакту ")
+                    .removePrefix("позвони на номер ").removePrefix("сделай звонок ")
+                    .removePrefix("позвони ").removePrefix("наберёшь ").removePrefix("наберешь ")
+                    .removePrefix("набери ").trim()
+                    .removePrefix("контакту ").trim()
                 val number = requested.replace(Regex("[^+0-9]"), "")
                 if (number.length >= 5) {
                     if (checkSelfPermission(android.Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+                        speak("Звоню")
                         openIntent(Intent(Intent.ACTION_CALL, Uri.parse("tel:$number")), "Не получилось начать вызов")
                     } else speak("Разреши ALICE BUDS совершать звонки в настройках разрешений")
                 } else if (requested.isNotBlank()) {
                     callContactByName(requested)
-                } else {
-                    speak("Назови имя контакта или номер телефона")
-                }
+                } else speak("Кому позвонить? Назови имя контакта")
             }
             command.startsWith("отправь сообщение ") || command.startsWith("напиши смс ") -> {
                 val payload = command.substringAfter("сообщение ").ifBlank { command.substringAfter("смс ") }
@@ -446,8 +489,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 val destination = command.substringAfter(" до ").trim()
                 if (destination.isNotBlank()) openIntent(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(destination))), "Не получилось открыть навигацию")
             }
-            command.startsWith("погода") || command.contains("какая погода") -> {
-                answerWeather(command.substringAfter("в ", "").trim())
+            command.startsWith("погода") || command.contains("какая погода") ||
+                command.contains("сколько градусов") || command.contains("какая температура") ||
+                command.contains("будет ли дождь") || command.contains("идёт ли дождь") ||
+                command.contains("идет ли дождь") || command.contains("будет снег") ||
+                command.contains("что сейчас на улице") || command.contains("что на улице") ||
+                command.contains("нужен ли зонт") || command.contains("какая там погода") -> {
+                val city = Regex("\\bв\\s+(.+)$").find(command)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                answerWeather(city)
             }
             command.startsWith("ответь ") || command.startsWith("что такое ") || command.startsWith("почему ") || command.startsWith("кто такой ") || command.startsWith("кто такая ") || command.startsWith("расскажи про ") || command.startsWith("объясни ") -> {
                 val question = command.removePrefix("ответь ").removePrefix("расскажи про ").removePrefix("объясни ").trim()
@@ -482,11 +531,68 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             }
             command.contains("доброе утро") -> speak("Доброе утро! Пусть день будет удачным.")
             command.contains("спокойной ночи") -> speak("Спокойной ночи. Хорошего отдыха.")
-            else -> answerQuestion(command)
+            else -> interpretUnknownCommand(command)
         }
         updateNotification("Готов. Скажи «Алиса».")
     }
 
+
+    private fun interpretUnknownCommand(command: String) {
+        thread(name = "AliceBudsIntentRouter") {
+            val parsed = try {
+                if (LocalAiBridge.isModelReady(this@WakeWordService)) {
+                    LocalAiBridge.interpretCommand(this@WakeWordService, command)
+                } else {
+                    LocalAiBridge.CommandIntent("unknown")
+                }
+            } catch (_: Exception) {
+                LocalAiBridge.CommandIntent("unknown")
+            }
+            when (parsed.intent) {
+                "weather" -> answerWeather(parsed.value)
+                "play_music" -> if (parsed.value.isNotBlank()) playYandexTrack(parsed.value)
+                    else speak("Какую песню или исполнителя включить?")
+                "call_contact" -> if (parsed.value.isNotBlank()) callContactByName(parsed.value)
+                    else speak("Кому позвонить? Назови имя контакта.")
+                "open_app" -> if (parsed.value.isNotBlank()) openNamedApp(parsed.value)
+                    else speak("Какое приложение открыть?")
+                "set_timer" -> {
+                    val minutes = Regex("\\d+").find(parsed.value)?.value?.toIntOrNull()
+                    if (minutes != null && minutes in 1..1440) {
+                        try {
+                            startActivity(Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+                                .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, minutes * 60)
+                                .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            speak("Ставлю таймер на $minutes минут")
+                        } catch (_: Exception) { speak("Не получилось поставить таймер") }
+                    } else speak("На сколько минут поставить таймер?")
+                }
+                "time" -> speak("Сейчас ${java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())}")
+                "battery" -> {
+                    val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                    val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+                    val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
+                    speak(if (percent >= 0) "Заряд батареи $percent процентов" else "Не удалось узнать заряд батареи")
+                }
+                "web_search" -> if (parsed.value.isNotBlank()) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", parsed.value)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: Exception) { speak("Не получилось выполнить поиск") }
+                } else speak("Что именно найти в интернете?")
+                "question" -> answerQuestion(parsed.value.ifBlank { command })
+                else -> {
+                    if (LocalAiBridge.isModelReady(this@WakeWordService)) {
+                        answerQuestion(command)
+                    } else {
+                        speak("Я пока не поняла команду. Установи локальную модель ИИ в разделе «Ещё», и я смогу понимать свободные формулировки.")
+                    }
+                }
+            }
+        }
+    }
 
     private fun answerQuestion(question: String) {
         thread(name = "AliceBudsAnswer") {
@@ -585,11 +691,55 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun playYandexTrack(query: String) {
-        speak("Ищу в Яндекс Музыке: $query")
+        val cleanQuery = query.trim()
+        if (cleanQuery.isBlank()) {
+            speak("Назови название песни или исполнителя")
+            return
+        }
+        speak("Ищу в Яндекс Музыке: $cleanQuery")
         thread(name = "AliceYandexMusicSearch") {
+            if (!YandexMusicNotificationListener.hasAccess(this@WakeWordService)) {
+                speak("Чтобы управлять Яндекс Музыкой без переключения экрана, разреши доступ к уведомлениям для ALICE BUDS. Открываю настройки.")
+                openIntent(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), "Не получилось открыть настройки доступа к уведомлениям")
+                return@thread
+            }
+            // Keep the current app (for example a game) in foreground whenever
+            // Yandex exposes an active media session that accepts voice search.
+            if (YandexMusicPlayback.hasActiveSession(this@WakeWordService)) {
+                val before = YandexMusicPlayback.currentTrack(this@WakeWordService)
+                val accepted = YandexMusicPlayback.playFromSearch(this@WakeWordService, cleanQuery)
+                if (accepted) {
+                    var updatedTrack: String? = null
+                    val queryWords = cleanQuery.lowercase(Locale("ru"))
+                        .replace('ё', 'е')
+                        .split(Regex("[^A-Za-zА-Яа-яЁё0-9]+"))
+                        .filter { it.length > 1 }
+                    for (attempt in 0 until 10) {
+                        Thread.sleep(500L)
+                        val current = YandexMusicPlayback.currentTrack(this@WakeWordService)
+                        val normalizedCurrent = current.orEmpty().lowercase(Locale("ru")).replace('ё', 'е')
+                        val matchesRequestedTrack = queryWords.isNotEmpty() &&
+                            queryWords.all { normalizedCurrent.contains(it) }
+                        if (!current.isNullOrBlank() && (current != before || matchesRequestedTrack)) {
+                            updatedTrack = current
+                            break
+                        }
+                    }
+                    if (!updatedTrack.isNullOrBlank()) {
+                        speak("Включаю $updatedTrack")
+                    } else {
+                        speak("Яндекс Музыка не подтвердила поиск в фоне. Не переключаю тебя из текущего приложения. Открой Яндекс Музыку один раз и повтори команду.")
+                    }
+                } else {
+                    speak("Не удалось передать поиск в Яндекс Музыку в фоне")
+                }
+                return@thread
+            }
+
+            // No accessible Yandex session: resolve a track and launch Yandex.
             var connection: HttpURLConnection? = null
             try {
-                val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+                val encoded = java.net.URLEncoder.encode(cleanQuery, "UTF-8")
                 val url = URL("https://api.music.yandex.net/search?text=$encoded&type=track&page=0")
                 connection = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
@@ -598,45 +748,69 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     setRequestProperty("Accept", "application/json")
                     setRequestProperty("User-Agent", "YandexMusicAndroid/24023621")
                 }
-                if (connection.responseCode !in 200..299) throw IllegalStateException("search http ${connection.responseCode}")
+                if (connection.responseCode !in 200..299) throw IllegalStateException("search http " + connection.responseCode)
                 val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 val root = JSONObject(body)
                 val result = root.optJSONObject("result") ?: root
-                val tracks = result.optJSONObject("tracks")
-                val results = tracks?.optJSONArray("results")
+                val results = result.optJSONObject("tracks")?.optJSONArray("results")
                 if (results == null || results.length() == 0) {
                     speak("Не нашла такую песню в Яндекс Музыке")
                     return@thread
                 }
-                val normalizedQuery = query.lowercase(Locale("ru")).replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
+
+                fun normalize(value: String): String =
+                    value.lowercase(Locale("ru"))
+                        .replace('ё', 'е')
+                        .replace(Regex("[^A-Za-zА-Яа-яЁё0-9 ]"), " ")
+                        .replace(Regex("\\s+"), " ")
+                        .trim()
+
+                val wanted = normalize(cleanQuery)
+                val wantedTokens = wanted.split(" ").filter { it.length > 1 }.toSet()
                 var selected: JSONObject? = null
+                var bestScore = 0.0
+                var secondScore = 0.0
                 for (i in 0 until results.length()) {
                     val item = results.optJSONObject(i) ?: continue
                     val title = item.optString("title", "")
                     val artists = item.optJSONArray("artists")
-                    val artistName = if (artists != null && artists.length() > 0) artists.optJSONObject(0)?.optString("name", "") ?: "" else ""
-                    val candidate = "$artistName $title".lowercase(Locale("ru"))
-                        .replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
-                    if (candidate == normalizedQuery || normalizedQuery.contains(candidate) || candidate.contains(normalizedQuery)) {
+                    val artistName = if (artists != null && artists.length() > 0)
+                        artists.optJSONObject(0)?.optString("name", "") ?: "" else ""
+                    val candidate = normalize("$artistName $title")
+                    val candidateTokens = candidate.split(" ").filter { it.length > 1 }.toSet()
+                    val overlap = if (wantedTokens.isEmpty()) 0.0 else
+                        wantedTokens.intersect(candidateTokens).size.toDouble() / wantedTokens.size
+                    val score = when {
+                        candidate == wanted -> 1.0
+                        candidate.contains(wanted) || wanted.contains(candidate) -> 0.96
+                        else -> overlap
+                    }
+                    if (score > bestScore) {
+                        secondScore = bestScore
+                        bestScore = score
                         selected = item
-                        break
+                    } else if (score > secondScore) {
+                        secondScore = score
                     }
                 }
-                if (selected == null) selected = results.optJSONObject(0)
-                val track = selected ?: run {
-                    speak("Не получилось выбрать песню")
+                if (selected == null || bestScore < 0.55 || (bestScore < 0.85 && bestScore - secondScore < 0.12)) {
+                    speak("Нашла несколько похожих вариантов. Назови песню вместе с исполнителем точнее")
                     return@thread
                 }
+
+                val track = selected
                 val trackId = track.optString("id", "")
                 val albums = track.optJSONArray("albums")
-                val albumId = if (albums != null && albums.length() > 0) albums.optJSONObject(0)?.optString("id", "") ?: "" else ""
+                val albumId = if (albums != null && albums.length() > 0)
+                    albums.optJSONObject(0)?.optString("id", "") ?: "" else ""
                 if (trackId.isBlank() || albumId.isBlank()) {
                     speak("Нашла песню, но не смогла открыть её в приложении")
                     return@thread
                 }
                 val title = track.optString("title", "эту песню")
                 val artists = track.optJSONArray("artists")
-                val artist = if (artists != null && artists.length() > 0) artists.optJSONObject(0)?.optString("name", "") ?: "" else ""
+                val artist = if (artists != null && artists.length() > 0)
+                    artists.optJSONObject(0)?.optString("name", "") ?: "" else ""
                 val deepLink = Uri.parse("yandexmusic://album/$albumId/track/$trackId?play=true")
                 val intent = Intent(Intent.ACTION_VIEW, deepLink)
                     .setPackage("ru.yandex.music")
@@ -645,9 +819,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     startActivity(intent)
                     speak("Включаю $title, $artist")
                 } catch (_: Exception) {
-                    val webLink = Uri.parse("https://music.yandex.ru/album/$albumId/track/$trackId?play=true")
-                    startActivity(Intent(Intent.ACTION_VIEW, webLink).setPackage("ru.yandex.music").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    speak("Открываю $title, $artist")
+                    speak("Не получилось открыть выбранную песню в Яндекс Музыке")
                 }
             } catch (_: Exception) {
                 speak("Не удалось найти песню. Проверь подключение к интернету и попробуй ещё раз")
@@ -658,26 +830,47 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun openMyMusic() {
-        val playlistUrl = "https://music.yandex.ru/playlists/lk.ae821a38-b31c-46a2-b2cc-7ed38c5a01fb"
-        val playlistIntent = Intent(Intent.ACTION_VIEW, Uri.parse(playlistUrl))
-            .setPackage("ru.yandex.music")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            startActivity(playlistIntent)
-            // Даём приложению время открыть личный плейлист и создать media session.
-            thread {
-                Thread.sleep(2600)
-                sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
-            }
-        } catch (_: Exception) {
-            if (launchFirst("ru.yandex.music")) {
-                thread {
-                    Thread.sleep(1800)
+        // Generic "включи музыку" now starts the personal Wave instead of a
+        // hard-coded playlist belonging to a single account.
+        openYandexMyWave()
+    }
+
+    private fun openYandexMyWave() {
+        when (YandexMusicLikeService.openMyWave(this)) {
+            "started" -> {
+                speak("Запускаю твою Мою волну")
+                thread(name = "AliceYandexWavePlay") {
+                    Thread.sleep(2300)
                     sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
                 }
-            } else {
-                speak("Не нашла установленное приложение Яндекс Музыка")
             }
+            "fallback" -> {
+                speak("Открыла Яндекс Музыку. Переключаю на Мою волну")
+                thread(name = "AliceYandexWaveFallback") {
+                    Thread.sleep(2100)
+                    sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+                }
+            }
+            else -> speak("Не нашла установленное приложение Яндекс Музыка")
+        }
+    }
+
+    private fun openYandexLikedTracks() {
+        when (YandexMusicLikeService.openLikedTracks(this)) {
+            "started" -> {
+                speak("Открываю твою коллекцию Мне нравится")
+                thread(name = "AliceYandexLikedPlay") {
+                    // Accessibility navigation opens Collection, then the liked
+                    // playlist. Start playback after those screen transitions.
+                    Thread.sleep(2500)
+                    sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+                }
+            }
+            "disabled" -> {
+                speak("Чтобы открыть Мне нравится, включи службу ALICE BUDS в специальных возможностях Android")
+                openIntent(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS), "Не получилось открыть специальные возможности")
+            }
+            else -> speak("Не нашла установленное приложение Яндекс Музыка")
         }
     }
 
@@ -912,60 +1105,90 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     private fun callContactByName(requestedName: String) {
         if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            speak("Разреши доступ к контактам в приложении ALICE BUDS")
+            speak("Мне нужен доступ к контактам. Разреши его для ALICE BUDS в настройках приложений")
             return
         }
         try {
-            val rawWanted = requestedName.lowercase(Locale("ru"))
-                .replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
+            fun normalize(value: String): String = value.lowercase(Locale("ru"))
+                .replace("ё", "е")
+                .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+                .trim()
+                .replace(Regex("\\s+"), " ")
+
+            val rawWanted = normalize(requestedName)
             val wanted = when (rawWanted) {
-                "маме" -> "мама"
-                "папе" -> "папа"
+                "маме", "мам", "мамочке" -> "мама"
+                "папе", "пап", "папочке" -> "папа"
                 "бабушке" -> "бабушка"
                 "дедушке" -> "дедушка"
                 "брату" -> "брат"
                 "сестре" -> "сестра"
                 else -> rawWanted
             }
+            if (wanted.isBlank()) {
+                speak("Не расслышала имя. Скажи, кому позвонить")
+                return
+            }
+
+            val matches = linkedMapOf<String, Pair<String, Int>>()
             val cursor = contentResolver.query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
-                null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                ),
+                null, null,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
             )
-            var foundName: String? = null
-            var foundNumber: String? = null
             cursor?.use {
                 while (it.moveToNext()) {
                     val display = it.getString(0) ?: continue
-                    val normalized = display.lowercase(Locale("ru"))
-                        .replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
-                    if (normalized == wanted || normalized.contains(wanted) || wanted.contains(normalized)) {
-                        if (foundNumber == null) {
-                            foundName = display
-                            foundNumber = it.getString(1)
-                        } else if (foundNumber != it.getString(1)) {
-                            speak("Нашла несколько контактов с таким именем. Уточни фамилию")
-                            return
+                    val rawNumber = it.getString(1) ?: continue
+                    val normalized = normalize(display)
+                    val nameTokens = normalized.split(" ").filter { token -> token.isNotBlank() }
+                    val queryTokens = wanted.split(" ").filter { token -> token.isNotBlank() }
+                    val score = when {
+                        normalized == wanted -> 100
+                        normalized.startsWith("$wanted ") -> 90
+                        nameTokens.size >= queryTokens.size && queryTokens.all { q -> nameTokens.any { it == q } } -> 80
+                        normalized.contains(" $wanted ") || normalized.endsWith(" $wanted") -> 70
+                        else -> 0
+                    }
+                    if (score > 0) {
+                        val dialable = rawNumber.replace(Regex("[^+0-9]"), "")
+                        if (dialable.isNotBlank()) {
+                            val previous = matches[dialable]
+                            if (previous == null || score > previous.second) {
+                                matches[dialable] = display to score
+                            }
                         }
                     }
                 }
             }
-            val number = foundNumber
-            if (number.isNullOrBlank()) {
-                speak("Не нашла контакт $requestedName в телефонной книге")
+
+            if (matches.isEmpty()) {
+                speak("Не нашла контакт $requestedName. Попробуй назвать имя и фамилию или скажи номер")
                 return
             }
+            val bestScore = matches.values.maxOf { it.second }
+            val best = matches.filterValues { it.second == bestScore }
+            if (best.size > 1) {
+                val names = best.values.map { it.first }.distinct().take(3)
+                speak("Нашла несколько подходящих контактов: ${names.joinToString(", ")}. Назови имя и фамилию")
+                return
+            }
+
+            val (number, person) = best.entries.first()
             if (checkSelfPermission(android.Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
-                speak("Разреши ALICE BUDS совершать звонки в настройках разрешений")
+                speak("Для звонка разреши ALICE BUDS совершать звонки в настройках разрешений")
                 return
             }
-            speak("Звоню контакту ${foundName}")
-            val dialable = number.replace(Regex("[^+0-9]"), "")
-            openIntent(Intent(Intent.ACTION_CALL, Uri.parse("tel:$dialable")), "Не получилось начать вызов")
+            speak("Звоню: $person")
+            openIntent(Intent(Intent.ACTION_CALL, Uri.parse("tel:$number")), "Не получилось начать вызов")
         } catch (_: SecurityException) {
-            speak("Нет разрешения на чтение контактов")
+            speak("Нет доступа к контактам. Проверь разрешение ALICE BUDS")
         } catch (_: Exception) {
-            speak("Не получилось найти контакт")
+            speak("Не получилось найти контакт. Попробуй назвать его полное имя")
         }
     }
 
@@ -988,9 +1211,22 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun sendMediaKey(keyCode: Int) {
-        val audio = getSystemService(AudioManager::class.java)
-        audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
-        audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
+        val handledByYandex = when (keyCode) {
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> YandexMusicPlayback.play(this)
+            android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> YandexMusicPlayback.pause(this)
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                if (YandexMusicPlayback.isPlaying(this)) YandexMusicPlayback.pause(this)
+                else YandexMusicPlayback.play(this)
+            }
+            android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> YandexMusicPlayback.next(this)
+            android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> YandexMusicPlayback.previous(this)
+            else -> false
+        }
+        if (!handledByYandex) {
+            val audio = getSystemService(AudioManager::class.java)
+            audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
+            audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
+        }
     }
 
     // Short confirmation that a recognized command reached the assistant.
@@ -1011,6 +1247,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun speak(text: String) {
+        publishAssistantState("speaking")
         val engine = tts
         if (engine == null || !ttsReady) {
             synchronized(speechLock) { pendingSpeech = text }
@@ -1067,24 +1304,36 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 return
             }
             ttsReady = true
-            // Prefer an installed Russian voice explicitly marked as female.
-            // If the TTS engine does not expose gender metadata, use a slightly
-            // brighter pitch and measured pace as a safe fallback.
+            // Prefer a high-quality Russian voice. Gender labels are unreliable:
+            // choosing a voice only because its metadata says "female" can select a
+            // low-quality or robotic voice. Prefer a high-quality locally installed
+            // voice first, then fall back to the best Russian voice the engine exposes.
             val russianVoices = engine?.voices?.filter { it.locale.language == "ru" }.orEmpty()
-            val femaleVoice = russianVoices.firstOrNull { voice ->
-                val metadata = (voice.name + " " + voice.features.joinToString(" ")).lowercase(Locale.ROOT)
-                metadata.contains("female") || metadata.contains("feminine") || metadata.contains("жен")
+            val localRussianVoices = russianVoices.filter { voice ->
+                voice.features.none { it.equals(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS, true) ||
+                    it.equals("networkTts", true) }
             }
-            if (femaleVoice != null) engine?.voice = femaleVoice
+            val bestVoice = (localRussianVoices.ifEmpty { russianVoices })
+                .maxByOrNull { it.quality }
+            if (bestVoice != null) engine?.voice = bestVoice
             val mode = PersonalAssistantFeatures.currentMode(this)
             engine?.setSpeechRate(PersonalAssistantFeatures.speechRate(this, mode))
             engine?.setPitch(PersonalAssistantFeatures.speechPitch(this, mode))
             tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
-                override fun onDone(utteranceId: String?) { releaseSpeechAudioFocus(utteranceId) }
+                override fun onStart(utteranceId: String?) { publishAssistantState("speaking") }
+                override fun onDone(utteranceId: String?) {
+                    releaseSpeechAudioFocus(utteranceId)
+                    if (running) publishAssistantState("listening")
+                }
                 @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) { releaseSpeechAudioFocus(utteranceId) }
-                override fun onStop(utteranceId: String?, interrupted: Boolean) { releaseSpeechAudioFocus(utteranceId) }
+                override fun onError(utteranceId: String?) {
+                    releaseSpeechAudioFocus(utteranceId)
+                    if (running) publishAssistantState("listening")
+                }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    releaseSpeechAudioFocus(utteranceId)
+                    if (running) publishAssistantState("listening")
+                }
             })
             val queued = synchronized(speechLock) { pendingSpeech.also { pendingSpeech = null } }
             updateNotification("Голосовой ответ готов")
@@ -1136,7 +1385,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         try { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message)) } catch (_: Exception) {}
     }
 
+    private fun publishAssistantState(state: String) {
+        currentUiState = state
+        getSharedPreferences(STATE_PREFS, MODE_PRIVATE).edit().putString(STATE_KEY, state).apply()
+    }
+
     override fun onDestroy() {
+        publishAssistantState("off")
         running = false
         try { audioRecord?.stop() } catch (_: Exception) {}
         worker?.interrupt()
@@ -1153,6 +1408,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         const val ACTION_STOP = "ru.alicebuds.STOP"
         const val ACTION_QUICK_COMMAND = "ru.alicebuds.QUICK_COMMAND"
         const val EXTRA_COMMAND = "ru.alicebuds.EXTRA_COMMAND"
+        const val STATE_PREFS = "alice_assistant_ui"
+        const val STATE_KEY = "assistant_state"
         private const val CHANNEL_ID = "alice_buds_voice"
         private const val NOTIFICATION_ID = 412
         private val QUICK_COMMANDS = setOf("стоп", "пауза", "продолжи", "дальше", "назад", "громче", "тише")
