@@ -221,36 +221,10 @@ class MainActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 if (featurePage != null) {
-                            AliceFeaturePage(title = featurePage!!, context = this@MainActivity, onBack = { featurePage = null }, onCommand = { runQuickCommand(it) })
+                            AliceFeaturePage(title = featurePage!!, context = this@MainActivity, onBack = { featurePage = null })
                         } else {
                         Text(selectedTab, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                                 when (selectedTab) {
-                                    "Музыка" -> {
-                                        Text("Музыка", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                                        Text("Управление воспроизведением", color = Color(0xFFCFC3E8), fontSize = 13.sp)
-                                        val musicActions = listOf(
-                                            "Яндекс Музыка" to "включи яндекс музыку",
-                                            "Пауза" to "пауза",
-                                            "Следующий трек" to "дальше",
-                                            "Предыдущий трек" to "назад",
-                                            "Громче" to "громче",
-                                            "Тише" to "тише"
-                                        )
-                                        musicActions.chunked(2).forEach { pair ->
-                                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                pair.forEach { (label, command) ->
-                                                    Surface(modifier = Modifier.weight(1f).height(72.dp).clickable { runQuickCommand(command) }, shape = RoundedCornerShape(20.dp), color = Color(0xFF1B2A30), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f))) {
-                                                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                                                            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color(0xFFD8B6FF), modifier = Modifier.size(21.dp))
-                                                            Spacer(Modifier.height(5.dp))
-                                                            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                                        }
-                                                    }
-                                                }
-                                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                            }
-                                        }
-                                    }
                                     "Игры" -> {
                                         var cells by remember { mutableStateOf(List(9) { "" }) }
                                         var xTurn by remember { mutableStateOf(true) }
@@ -417,21 +391,6 @@ class MainActivity : ComponentActivity() {
         } else {
             permissionLauncher.launch(missing.toTypedArray())
         }
-    }
-
-    private fun runQuickCommand(command: String) {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, "Сначала разреши доступ к микрофону и запусти Алису", Toast.LENGTH_LONG).show()
-            toggleAssistant()
-            return
-        }
-        startAssistant()
-        ContextCompat.startForegroundService(
-            this,
-            Intent(this, WakeWordService::class.java)
-                .setAction(WakeWordService.ACTION_QUICK_COMMAND)
-                .putExtra(WakeWordService.EXTRA_COMMAND, command)
-        )
     }
 
     private fun startAssistant() {
