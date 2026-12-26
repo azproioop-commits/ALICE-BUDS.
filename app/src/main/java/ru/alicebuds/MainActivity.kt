@@ -244,7 +244,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 if (updateDownloading) {
-                                    LinearProgressIndicator(progress = { updateProgress }, modifier = Modifier.fillMaxWidth(0.55f))
+                                    LinearProgressIndicator(progress = updateProgress, modifier = Modifier.fillMaxWidth(0.55f))
                                 }
                             }
                         }
