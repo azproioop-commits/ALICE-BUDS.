@@ -19,15 +19,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 
-private val PagePanel = Color(0xFF21163D)
-private val PageAccent = Color(0xFFB875FF)
+private val PagePanel = Color(0xFF172229)
+private val PageAccent = Color(0xFF55D6C2)
 
 @Composable
 fun AliceFeaturePage(
     title: String,
     context: Context,
-    onBack: () -> Unit,
-    onCommand: (String) -> Unit
+    onBack: () -> Unit
 ) {
     var refresh by remember { mutableIntStateOf(0) }
     var reminderText by remember { mutableStateOf("") }
@@ -71,7 +70,6 @@ fun AliceFeaturePage(
                 val enrolled = LocalVoiceProfile.hasProfile(context)
                 PageCard(if (enrolled) "🎙 Голосовой профиль сохранён на этом телефоне" else "🎙 Голосовой профиль ещё не настроен")
                 PageCard("Сравнение голоса экспериментальное и не является надёжной биометрической защитой.")
-                PageAction("Настроить мой голос") { onCommand("Алиса, настрой мой голос") }
                 PageAction("Удалить профиль") { LocalVoiceProfile.clear(context); refresh++ }
             }
             "Режимы поведения" -> {
@@ -92,9 +90,7 @@ fun AliceFeaturePage(
             }
             "Настройки" -> {
                 var filter by remember(refresh) { mutableStateOf(prefs.getBoolean("smart_notification_filter", true)) }
-                PageCard("Голос и речь")
-                PageAction("Говори спокойнее") { onCommand("говори спокойнее") }
-                PageAction("Говори быстрее") { onCommand("говори быстрее") }
+                PageCard("Голосовой помощник и системные разрешения")
                 PageCard(
                     if (YandexMusicNotificationListener.hasAccess(context)) {
                         "✓ Чтение уведомлений разрешено"
@@ -163,7 +159,7 @@ private fun PageCard(text: String) {
 
 @Composable
 private fun PageAction(text: String, onClick: () -> Unit) {
-    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(18.dp), color = Color(0xFF39245F), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))) {
+    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(18.dp), color = Color(0xFF1B2A30), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))) {
         Text(text, Modifier.padding(16.dp), color = Color.White, fontSize = 15.sp)
     }
 }
