@@ -84,11 +84,18 @@ object LocalAiBridge {
 <|im_end|>
 """
         val history = conversation.takeLast(6).joinToString("") { (user, assistant) ->
-            "<|im_start|>user\\n$user<|im_end|>\\n<|im_start|>assistant\\n$assistant<|im_end|>\\n"
+            """<|im_start|>user
+$user<|im_end|>
+<|im_start|>assistant
+$assistant<|im_end|>
+"""
         }
-        val prompt = system + history + "<|im_start|>user\\n${question.take(900)}<|im_end|>\\n<|im_start|>assistant\\n"
+        val prompt = system + history + """<|im_start|>user
+${question.take(900)}<|im_end|>
+<|im_start|>assistant
+"""
         val answer = generateNative(file.absolutePath, prompt)
-            .replace(Regex("<\\\\|im_end\\\\|>|<\\\\|im_start\\\\|>"), "")
+            .replace(Regex("""<\\|im_end\\|>|<\\|im_start\\|>"""), "")
             .trim()
         if (answer.isNotBlank()) {
             conversation.add(question.take(900) to answer.take(1800))
