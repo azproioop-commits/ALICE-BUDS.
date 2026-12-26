@@ -242,7 +242,7 @@ class MainActivity : ComponentActivity() {
                         assistantEnabled = assistantState != "off" && assistantState != "error"
                         val progress = getSharedPreferences(ModelDownloadService.PROGRESS_PREFS, MODE_PRIVATE)
                         modelDownloadActive = progress.getBoolean("active", false)
-                        modelDownloaded = progress.getLong("downloaded", java.io.File(filesDir, "qwen2.5-1.5b-instruct-q4_k_m.gguf.part").length())
+                        modelDownloaded = progress.getLong("downloaded", java.io.File(filesDir, "Qwen3-4B-Instruct-2507-Q4_K_M.gguf.part.part").length())
                         modelTotal = progress.getLong("total", 0L)
                         delay(1000)
                     }
@@ -400,10 +400,10 @@ class MainActivity : ComponentActivity() {
                                                         Text("Скачано ${modelDownloaded / 1_000_000L} из ${if (modelTotal > 0L) modelTotal / 1_000_000L else 0} МБ", color = Color(0xFFD7C9F0))
                                                         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = Violet)
                                                     } else {
-                                                        Text("Модель скачивается один раз и остаётся на телефоне.", color = Color(0xFFCFC3E8), fontSize = 13.sp)
+                                                        Text("Qwen3 4B · около 2,5 ГБ. Скачивается один раз, работает на телефоне без платной подписки и интернета после установки.", color = Color(0xFFCFC3E8), fontSize = 13.sp)
                                                         Button(onClick = {
                                                             ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, ModelDownloadService::class.java).setAction(ModelDownloadService.ACTION_START))
-                                                        }, modifier = Modifier.fillMaxWidth()) { Text(if (modelDownloaded > 0L) "Продолжить загрузку" else "Скачать локальный ИИ") }
+                                                        }, modifier = Modifier.fillMaxWidth()) { Text(if (modelDownloaded > 0L) "Продолжить загрузку" else "Скачать улучшенный ИИ · 2,5 ГБ") }
                                                     }
                                                 }
                                             }
