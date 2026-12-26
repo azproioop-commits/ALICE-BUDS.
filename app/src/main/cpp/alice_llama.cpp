@@ -23,19 +23,31 @@ static bool ensure_model(const std::string &path) {
     if (g_model && g_ctx && g_model_path == path) return true;
     release_model();
 
-    if (!g_backend_ready) { llama_backend_init(); g_backend_ready = true; }
+    if (!g_backend_ready) {
+        llama_backend_init();
+        g_backend_ready = true;
+    }
+
     auto model_params = llama_model_default_params();
     model_params.n_gpu_layers = 0;
     g_model = llama_model_load_from_file(path.c_str(), model_params);
-    if (!g_model) { LOGE("Could not load GGUF model"); return false; }
+    if (!g_model) {
+        LOGE("Could not load GGUF model: %s", path.c_str());
+        return false;
+    }
 
     auto ctx_params = llama_context_default_params();
     ctx_params.n_ctx = 2048;
     ctx_params.n_batch = 512;
+    ctx_params.n_ubatch = 512;
     ctx_params.n_threads = 4;
     ctx_params.n_threads_batch = 4;
     g_ctx = llama_init_from_model(g_model, ctx_params);
-    if (!g_ctx) { LOGE("Could not create llama context"); release_model(); return false; }
+    if (!g_ctx) {
+        LOGE("Could not create llama context");
+        release_model();
+        return false;
+    }
 
     g_model_path = path;
     return true;
@@ -55,34 +67,68 @@ Java_ru_alicebuds_LocalAiBridge_generateNative(JNIEnv *env, jobject, jstring mod
     }
 
     const std::string prompt =
-        "<|im_start|>system\nТы голосовая помощница ALICE BUDS. Общайся по-русски естественно, спокойно и дружелюбно. "
-        "Поддерживай свободный разговор, учитывай предыдущие реплики в истории, отвечай на уточнения и задавай уместные встречные вопросы. "
-        "Не ограничивайся командами. Обычно отвечай коротко и по делу, голосовыми фразами по 2–5 предложений. Не повторяй вопрос пользователя и не растягивай ответ без необходимости. "
-        "Если не знаешь ответ, честно скажи об этом. Не утверждай, что выполнил действие на телефоне, если этого не было. "
-        "Не выдумывай факты и текущую информацию.<|im_end|>\n"
+        "<|im_start|>system\n"
+        "Ты голосовая помощница ALICE BUDS. Всегда отвечай по-русски естественно и понятно. "
+        "Поддерживай свободный разговор, учитывай предыдущие реплики и отвечай на уточнения. "
+        "Не ограничивайся командами. Обычно отвечай кратко, по делу и без повторения вопроса. "
+        "Если не знаешь ответ, честно скажи об этом. Не утверждай, что выполнила действие на телефоне, если приложение его не выполнило. "
+        "Не выдумывай текущие факты.\n<|im_end|>\n"
         + user_question
         + "<|im_start|>assistant\n";
 
     const llama_vocab *vocab = llama_model_get_vocab(g_model);
-    std::vector<llama_token> tokens(prompt.size() + 64);
-    const int token_count = llama_tokenize(vocab, prompt.c_str(), (int) prompt.size(),
-                                           tokens.data(), (int) tokens.size(), true, true);
+    int required = -llama_tokenize(vocab, prompt.c_str(), (int) prompt.size(), nullptr, 0, true, true);
+    if (required <= 0) {
+        LOGE("Could not determine prompt token count");
+        return env->NewStringUTF("Не получилось обработать вопрос.");
+    }
+
+    std::vector<llama_token> tokens((size_t) required);
+    int token_count = llama_tokenize(vocab, prompt.c_str(), (int) prompt.size(),
+                                     tokens.data(), (int) tokens.size(), true, true);
+    if (token_count < 0) {
+        tokens.resize((size_t) -token_count);
+        token_count = llama_tokenize(vocab, prompt.c_str(), (int) prompt.size(),
+                                     tokens.data(), (int) tokens.size(), true, true);
+    }
     if (token_count <= 0) return env->NewStringUTF("Не получилось обработать вопрос.");
-    tokens.resize(token_count);
+    tokens.resize((size_t) token_count);
+
+    // Keep room for generated tokens and retain the beginning (system instructions)
+    // plus the newest part of the conversation if a prompt is unexpectedly too long.
+    const size_t max_prompt_tokens = 1800;
+    if (tokens.size() > max_prompt_tokens) {
+        std::vector<llama_token> trimmed;
+        trimmed.reserve(max_prompt_tokens);
+        trimmed.insert(trimmed.end(), tokens.begin(), tokens.begin() + 128);
+        trimmed.insert(trimmed.end(), tokens.end() - (max_prompt_tokens - 128), tokens.end());
+        tokens.swap(trimmed);
+    }
 
     llama_memory_clear(llama_get_memory(g_ctx), true);
-    llama_batch batch = llama_batch_init((int) tokens.size(), 0, 1);
-    for (int i = 0; i < (int) tokens.size(); ++i) {
-        batch.token[i] = tokens[i];
-        batch.pos[i] = i;
-        batch.n_seq_id[i] = 1;
-        batch.seq_id[i][0] = 0;
-        batch.logits[i] = (i == (int) tokens.size() - 1);
+
+    // The context accepts at most n_batch tokens per decode call. Process long prompts
+    // in consecutive chunks instead of sending the entire prompt as one oversized batch.
+    const int batch_limit = 512;
+    for (size_t offset = 0; offset < tokens.size(); offset += batch_limit) {
+        const int count = (int) std::min((size_t) batch_limit, tokens.size() - offset);
+        llama_batch batch = llama_batch_init(count, 0, 1);
+        for (int i = 0; i < count; ++i) {
+            const size_t token_index = offset + (size_t) i;
+            batch.token[i] = tokens[token_index];
+            batch.pos[i] = (llama_pos) token_index;
+            batch.n_seq_id[i] = 1;
+            batch.seq_id[i][0] = 0;
+            batch.logits[i] = (token_index == tokens.size() - 1);
+        }
+        batch.n_tokens = count;
+        const int result = llama_decode(g_ctx, batch);
+        llama_batch_free(batch);
+        if (result != 0) {
+            LOGE("Prompt decode failed at token %zu with code %d", offset, result);
+            return env->NewStringUTF("Не получилось запустить локальную модель. Попробуй задать вопрос короче.");
+        }
     }
-    batch.n_tokens = (int) tokens.size();
-    int decode_result = llama_decode(g_ctx, batch);
-    llama_batch_free(batch);
-    if (decode_result != 0) return env->NewStringUTF("Не получилось запустить локальную модель.");
 
     std::string answer;
     std::vector<char> piece(512);
@@ -92,22 +138,27 @@ Java_ru_alicebuds_LocalAiBridge_generateNative(JNIEnv *env, jobject, jstring mod
         if (!logits) break;
         const int vocab_size = llama_vocab_n_tokens(vocab);
         llama_token next = 0;
-        for (int i = 1; i < vocab_size; ++i) if (logits[i] > logits[next]) next = i;
+        for (int i = 1; i < vocab_size; ++i) {
+            if (logits[i] > logits[next]) next = i;
+        }
         if (llama_vocab_is_eog(vocab, next)) break;
 
-        int piece_size = llama_token_to_piece(vocab, next, piece.data(), (int) piece.size(), 0, true);
-        if (piece_size > 0) answer.append(piece.data(), piece_size);
+        const int piece_size = llama_token_to_piece(vocab, next, piece.data(), (int) piece.size(), 0, true);
+        if (piece_size > 0) answer.append(piece.data(), (size_t) piece_size);
 
         llama_batch next_batch = llama_batch_init(1, 0, 1);
         next_batch.token[0] = next;
-        next_batch.pos[0] = (int) tokens.size() + step;
+        next_batch.pos[0] = (llama_pos) (tokens.size() + (size_t) step);
         next_batch.n_seq_id[0] = 1;
         next_batch.seq_id[0][0] = 0;
         next_batch.logits[0] = true;
         next_batch.n_tokens = 1;
-        decode_result = llama_decode(g_ctx, next_batch);
+        const int decode_result = llama_decode(g_ctx, next_batch);
         llama_batch_free(next_batch);
-        if (decode_result != 0) break;
+        if (decode_result != 0) {
+            LOGE("Generation decode failed at step %d with code %d", step, decode_result);
+            break;
+        }
     }
 
     if (answer.empty()) answer = "Не получилось сформировать ответ. Попробуй спросить иначе.";
