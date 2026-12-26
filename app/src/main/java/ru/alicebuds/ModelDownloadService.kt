@@ -47,7 +47,7 @@ class ModelDownloadService : Service() {
         if (downloadJob?.isActive != true) {
             downloadJob = serviceScope.launch {
                 try {
-                    val savedMb = java.io.File(filesDir, "qwen2.5-1.5b-instruct-q4_k_m.gguf.part").length() / 1_000_000L
+                    val savedMb = java.io.File(filesDir, "Qwen3-4B-Instruct-2507-Q4_K_M.gguf.part.part").length() / 1_000_000L
                     showNotification(if (savedMb > 0) "Продолжаю загрузку · сохранено $savedMb МБ" else "Подготовка загрузки модели…", 0, true)
                     LocalAiBridge.downloadModel(this@ModelDownloadService) { downloaded, total ->
                         getSharedPreferences(PROGRESS_PREFS, MODE_PRIVATE).edit()
