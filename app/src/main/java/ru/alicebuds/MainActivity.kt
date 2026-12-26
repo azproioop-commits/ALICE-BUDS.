@@ -242,7 +242,7 @@ class MainActivity : ComponentActivity() {
                         assistantEnabled = assistantState != "off" && assistantState != "error"
                         val progress = getSharedPreferences(ModelDownloadService.PROGRESS_PREFS, MODE_PRIVATE)
                         modelDownloadActive = progress.getBoolean("active", false)
-                        modelDownloaded = progress.getLong("downloaded", java.io.File(filesDir, "Qwen3-4B-Instruct-2507-Q4_K_M.gguf.part.part").length())
+                        modelDownloaded = progress.getLong("downloaded", java.io.File(filesDir, "Qwen3-4B-Instruct-2507-Q4_K_M.gguf.part").length())
                         modelTotal = progress.getLong("total", 0L)
                         delay(1000)
                     }
