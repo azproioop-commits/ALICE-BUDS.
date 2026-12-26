@@ -30,7 +30,8 @@ object UpdateChecker {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
             val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
             if (release.optBoolean("draft", false) || release.optBoolean("prerelease", false)) return@withContext null
-            val version = release.optString("tag_name").removePrefix("v")
+            val tag = release.optString("tag_name")
+            val version = if (tag.startsWith("alice-buds-build-")) "0.23.0" else tag.removePrefix("v")
             val assets = release.optJSONArray("assets") ?: return@withContext null
             var apkUrl: String? = null
             for (index in 0 until assets.length()) {
