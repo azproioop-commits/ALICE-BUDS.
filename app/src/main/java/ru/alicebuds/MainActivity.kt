@@ -12,11 +12,6 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -50,8 +45,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,115 +57,34 @@ private val Violet = Color(0xFFB99BFF)
 
 @Composable
 private fun AssistantOrb(isActive: Boolean, onClick: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "alice-orb")
-    val pulse by transition.animateFloat(
-        initialValue = 0.97f, targetValue = if (isActive) 1.035f else 1.012f,
-        animationSpec = infiniteRepeatable(tween(if (isActive) 900 else 2400), RepeatMode.Reverse),
-        label = "orb-pulse"
-    )
-    val orbitRotation by transition.animateFloat(
-        initialValue = -16f, targetValue = 16f,
-        animationSpec = infiniteRepeatable(tween(8500), RepeatMode.Reverse),
-        label = "orbit-rotation"
-    )
-    val glow by transition.animateFloat(
-        initialValue = 0.48f, targetValue = if (isActive) 0.82f else 0.64f,
-        animationSpec = infiniteRepeatable(tween(1700), RepeatMode.Reverse),
-        label = "orb-glow"
-    )
-
-    Canvas(
-        Modifier.size(270.dp).scale(pulse).clickable(onClick = onClick)
-    ) {
+    Canvas(Modifier.size(270.dp).clickable(onClick = onClick)) {
         val cx = size.width / 2f
         val cy = size.height / 2f
-        val sphereRadius = size.minDimension * 0.335f
-
-        // Soft purple aura behind the glass sphere.
+        val radius = size.minDimension * 0.335f
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFB36BFF).copy(alpha = glow), Color(0xFF783BFF).copy(alpha = 0.20f), Color.Transparent),
+                colors = listOf(Color(0xFFB36BFF).copy(alpha = 0.42f), Color(0xFF783BFF).copy(alpha = 0.12f), Color.Transparent),
                 center = Offset(cx, cy),
-                radius = sphereRadius * 1.85f
+                radius = radius * 1.85f
             ),
-            radius = sphereRadius * 1.85f,
+            radius = radius * 1.85f,
             center = Offset(cx, cy)
         )
-
-        // Two fine luminous orbital rings, like the reference image.
-        rotate(orbitRotation, pivot = Offset(cx, cy)) {
-            drawOval(
-                color = Color(0xFF9C7BFF).copy(alpha = 0.48f),
-                topLeft = Offset(cx - sphereRadius * 1.72f, cy - sphereRadius * 0.60f),
-                size = Size(sphereRadius * 3.44f, sphereRadius * 1.20f),
-                style = Stroke(width = 1.7.dp.toPx())
-            )
-        }
-        rotate(-orbitRotation * 0.72f - 18f, pivot = Offset(cx, cy)) {
-            drawOval(
-                color = Color(0xFF8067FF).copy(alpha = 0.28f),
-                topLeft = Offset(cx - sphereRadius * 1.58f, cy - sphereRadius * 0.48f),
-                size = Size(sphereRadius * 3.16f, sphereRadius * 0.96f),
-                style = Stroke(width = 1.2.dp.toPx())
-            )
-        }
-
-        // Translucent glass body with a bright lavender upper-left edge
-        // and a pink-violet reflection along the lower rim.
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(Color(0xFFFFE9FF), Color(0xFFC9A1FF), Color(0xFF8A48FF), Color(0xFF4820B9)),
-                center = Offset(cx - sphereRadius * 0.43f, cy - sphereRadius * 0.55f),
-                radius = sphereRadius * 1.78f
+                center = Offset(cx - radius * 0.43f, cy - radius * 0.55f),
+                radius = radius * 1.78f
             ),
-            radius = sphereRadius,
-            center = Offset(cx, cy)
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color.White.copy(alpha = 0.48f), Color(0xFFD8B8FF).copy(alpha = 0.13f), Color.Transparent),
-                center = Offset(cx - sphereRadius * 0.42f, cy - sphereRadius * 0.58f),
-                radius = sphereRadius * 0.92f
-            ),
-            radius = sphereRadius * 0.98f,
-            center = Offset(cx, cy)
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color.Transparent, Color(0xFFFF8DEB).copy(alpha = 0.42f), Color(0xFFB45CFF).copy(alpha = 0.72f)),
-                center = Offset(cx, cy - sphereRadius * 0.05f),
-                radius = sphereRadius * 1.04f
-            ),
-            radius = sphereRadius * 0.985f,
+            radius = radius,
             center = Offset(cx, cy)
         )
         drawCircle(
             color = Color(0xFFE9D7FF).copy(alpha = 0.82f),
-            radius = sphereRadius,
+            radius = radius,
             center = Offset(cx, cy),
             style = Stroke(width = 1.8.dp.toPx())
         )
-
-    }
-}
-
-@Composable
-private fun RowScope.GlassCommand(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier.weight(1f).height(76.dp).clickable(onClick = onClick),
-        shape = RoundedCornerShape(28.dp),
-        color = Color.White.copy(alpha = 0.105f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-        shadowElevation = 8.dp
-    ) {
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp))
-            Text(label, color = Color.White, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
-        }
     }
 }
 
@@ -209,12 +121,6 @@ class MainActivity : ComponentActivity() {
                 var modelDownloaded by remember { mutableLongStateOf(0L) }
                 var modelTotal by remember { mutableLongStateOf(0L) }
                 var update by remember { mutableStateOf<UpdateInfo?>(null) }
-                val ambient = rememberInfiniteTransition(label = "liquid-background")
-                val drift by ambient.animateFloat(
-                    initialValue = -1f, targetValue = 1f,
-                    animationSpec = infiniteRepeatable(tween(9000), RepeatMode.Reverse),
-                    label = "background-drift"
-                )
                 LaunchedEffect(Unit) { update = UpdateChecker.check(this@MainActivity) }
                 LaunchedEffect(Unit) {
                     while (true) {
@@ -234,12 +140,10 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Box(
                         Modifier.size(310.dp).align(Alignment.TopStart)
-                            .graphicsLayer { translationX = drift * 42.dp.toPx(); translationY = 65.dp.toPx() }
                             .background(Brush.radialGradient(listOf(Color(0xFF8A61FF).copy(alpha = 0.52f), Color.Transparent)), CircleShape)
                     )
                     Box(
                         Modifier.size(300.dp).align(Alignment.BottomEnd)
-                            .graphicsLayer { translationX = -drift * 38.dp.toPx(); translationY = -45.dp.toPx() }
                             .background(Brush.radialGradient(listOf(Color(0xFF3D9DFF).copy(alpha = 0.34f), Color.Transparent)), CircleShape)
                     )
 
@@ -283,14 +187,9 @@ class MainActivity : ComponentActivity() {
                         }
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            listOf(8.dp, 15.dp, 25.dp, 15.dp, 8.dp).forEachIndexed { index, height ->
-                                val bar by ambient.animateFloat(
-                                    initialValue = 0.65f, targetValue = 1.25f,
-                                    animationSpec = infiniteRepeatable(tween(450 + index * 100), RepeatMode.Reverse),
-                                    label = "sound-wave-$index"
-                                )
+                            listOf(8.dp, 15.dp, 25.dp, 15.dp, 8.dp).forEach { height ->
                                 Box(
-                                    Modifier.width(4.dp).height(height * bar)
+                                    Modifier.width(4.dp).height(height)
                                         .clip(CircleShape)
                                         .background(if (assistantEnabled) Color(0xFFE0B5FF) else Color(0xFF9854FF))
                                 )
@@ -377,7 +276,7 @@ class MainActivity : ComponentActivity() {
                                                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Text(page, modifier = Modifier.weight(1f), color = Color.White, fontSize = 15.sp); Text("›", color = Color(0xFFD8B6FF), fontSize = 24.sp) }
                                             }
                                         }
-                                        listOf("Команды и функции" to { showCommands = true }, "Назначить помощником Android" to { requestAssistantRole() }).forEach { (label, action) ->
+                                        listOf("Назначить помощником Android" to { requestAssistantRole() }).forEach { (label, action) ->
                                             Surface(
                                                 modifier = Modifier.fillMaxWidth().clickable { action() },
                                                 shape = RoundedCornerShape(18.dp),
