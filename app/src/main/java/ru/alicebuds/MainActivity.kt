@@ -38,7 +38,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -124,7 +123,6 @@ class MainActivity : ComponentActivity() {
         handleAssistantLaunch(intent)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Color(0xFF090713), surface = Color(0xFF211A35))) {
-                var showCommands by remember { mutableStateOf(false) }
                 var selectedTab by remember { mutableStateOf("Главная") }
                 var featurePage by remember { mutableStateOf<String?>(null) }
                 var modelDownloadActive by remember { mutableStateOf(false) }
@@ -347,77 +345,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    if (showCommands) {
-                        ModalBottomSheet(
-                            onDismissRequest = { showCommands = false },
-                            containerColor = Color(0xFF171329).copy(alpha = 0.97f),
-                            contentColor = Color.White,
-                            dragHandle = {
-                                Box(Modifier.padding(top = 12.dp).width(44.dp).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.45f)))
-                            }
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                                    .padding(start = 22.dp, end = 22.dp, bottom = 30.dp)
-                            ) {
-                                Text("Команды Алисы", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(18.dp))
-                                CommandSection("🎵 МУЗЫКА",
-                                    "«Алиса, включи Яндекс Музыку»\n«Включи плейлист» / «давай музыку»\n«Поставь на паузу» / «продолжи»\n«Следующий трек» / «предыдущий трек»\n«Громче» / «тише» / «выключи звук»\n«Лайкни песню»")
-                                CommandSection("📱 ПРИЛОЖЕНИЯ",
-                                    "«Открой Telegram» / «YouTube» / «Chrome»\n«Открой настройки» / «камеру»\n«Открой Nothing X» / «TikTok» / «Instagram»\n«Открой карты» / «почту» / «калькулятор»")
-                                CommandSection("⏰ ВРЕМЯ И ТЕЛЕФОН",
-                                    "«Который час?» / «какая дата?»\n«Поставь таймер на 10 минут»\n«Сколько зарядки?»")
-                                CommandSection("📞 ЗВОНКИ И СООБЩЕНИЯ",
-                                    "«Позвони [имя контакта]»\n«Напиши СМС [номер] [текст]» — откроет черновик")
-                                CommandSection("🧭 УМНЫЙ КОНТЕКСТ И СВОДКА",
-                                    "«Алиса, мой контекст» — время, погода и музыка\n«Алиса, ежедневная сводка» — погода и короткая новость\n«Какая погода?» — по текущему местоположению\n«Расскажи интересный факт» / «расскажи шутку»")
-                                CommandSection("🎧 УМНЫЕ МУЗЫКАЛЬНЫЕ ПРИВЫЧКИ",
-                                    "«Алиса, что я чаще всего слушаю?»\n«Алиса, что сейчас играет?»\nАлиса запоминает названия исполнителей локально, чтобы показать музыкальные привычки.")
-                                CommandSection("🔔 УВЕДОМЛЕНИЯ",
-                                    "«Алиса, прочитай уведомления»\n«Алиса, включи чтение уведомлений» — откроет системные настройки доступа. Уведомления читаются только по запросу.")
-                                CommandSection("🎧 СОСТОЯНИЕ НАУШНИКОВ",
-                                    "«Алиса, состояние наушников»\n«Алиса, включи шумоподавление» / «режим прозрачности»\nЗаряд наушников показывается, только если Android передал его в уведомлении.")
-                                CommandSection("💬 РЕЖИМ РАЗГОВОРА",
-                                    "После ответа можно продолжать диалог до 60 секунд после последней реплики.\n«Алиса, закончи разговор» — завершить раньше.")
-                                CommandSection("🎙 УЗНАВАНИЕ ГОЛОСА",
-                                    "«Алиса, настрой мой голос» — затем произнеси четыре обычные фразы по очереди.\n«Алиса, узнаёшь меня?» — проверить наличие профиля.\n«Алиса, удали мой голос» — удалить профиль. Сравнение выполняется на телефоне; это экспериментальная функция, не защита важных действий.")
-                                CommandSection("🧠 ДОЛГОВРЕМЕННАЯ ПАМЯТЬ",
-                                    "«Алиса, запомни, что мой любимый цвет — синий»\n«Алиса, что ты помнишь?»\n«Алиса, забудь [запись]» / «очисти память». Данные хранятся локально на телефоне.")
-                                CommandSection("⏰ УМНЫЕ НАПОМИНАНИЯ",
-                                    "«Алиса, напомни мне проверить уроки через 20 минут»\nПоддерживаются интервалы в минутах и часах. Уведомление придёт от ALICE BUDS.")
-                                CommandSection("🎛 РЕЖИМЫ ПОВЕДЕНИЯ",
-                                    "«Алиса, включи режим работа» / «отдых» / «прогулка» / «ночь» / «обычный»\n«Алиса, какой режим включён?»")
-                                CommandSection("🩺 САМОДИАГНОСТИКА",
-                                    "«Алиса, самодиагностика» — проверка разрешений микрофона, Bluetooth, геолокации, уведомлений, модели распознавания и готовности речи.")
-                                CommandSection("🧭 ИНФОРМАЦИЯ",
-                                    "«Какая погода в…?»\n«Построй маршрут до…»\n«Что такое…?» / «почему…?»\n«Расскажи интересный факт» / «расскажи шутку»")
-                                CommandSection("🧠 ПАМЯТЬ И НАПОМИНАНИЯ",
-                                    "«Алиса, запомни, что мой любимый цвет синий»\n«Алиса, что ты помнишь?» / «забудь ...»\n«Алиса, напомни через 20 минут ...»")
-                                CommandSection("🎛️ РЕЖИМЫ И ГОЛОС",
-                                    "«Алиса, режим работа / отдых / прогулка / ночь / обычный»\n«Алиса, говори медленнее / быстрее / ниже / обычно»\n«Алиса, включи умный фильтр уведомлений»")
-                                CommandSection("🛠️ УПРАВЛЕНИЕ И ДИАГНОСТИКА",
-                                    "«Алиса, самодиагностика»\n«Алиса, открой настройки звука / эквалайзер»\n«Алиса, построй маршрут до ...»\nЭквалайзер открывает системные настройки; доступ к звуку других приложений зависит от Android и плеера.")
-                                Button(
-                                    onClick = { requestAssistantRole() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7040C8))
-                                ) {
-                                    Text("Сделать ALICE BUDS помощником Android")
-                                }
-                                Text(
-                                    "После назначения вызов системного помощника сможет открывать Алису. Привязка боковой кнопки зависит от настроек HyperOS.",
-                                    color = Color(0xFFB5A9CE), fontSize = 12.sp, lineHeight = 18.sp
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                Text(
-                                    "Для активации скажи «Алиса». Некоторые действия требуют интернета или разрешений Android.",
-                                    color = Color(0xFFB5A9CE), fontSize = 12.sp, lineHeight = 18.sp
-                                )
-                                Spacer(Modifier.height(14.dp))
-                            }
-                        }
-                    }
+
                 }
             }
         }
@@ -515,12 +443,4 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_ASSISTANT_LAUNCH = "ru.alicebuds.EXTRA_ASSISTANT_LAUNCH"
     }
-}
-
-@Composable
-private fun ColumnScope.CommandSection(title: String, commands: String) {
-    Text(title, color = Color(0xFFD0B9FF), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-    Spacer(Modifier.height(6.dp))
-    Text(commands, color = Color.White, lineHeight = 22.sp, fontSize = 14.sp)
-    Spacer(Modifier.height(16.dp))
 }
