@@ -1,6 +1,8 @@
 package ru.alicebuds
 
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -92,6 +94,14 @@ fun AliceFeaturePage(
                 PageCard("Голос и речь")
                 PageAction("Говори спокойнее") { onCommand("говори спокойнее") }
                 PageAction("Говори быстрее") { onCommand("говори быстрее") }
+                PageCard("Доступы Android")
+                PageAction("Открыть доступ к чтению уведомлений") {
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: Exception) {
+                        context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
                 PageCard("Функции")
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Умный фильтр уведомлений", color = Color.White, modifier = Modifier.weight(1f))
