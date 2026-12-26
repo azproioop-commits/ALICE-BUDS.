@@ -54,14 +54,8 @@ Java_ru_alicebuds_LocalAiBridge_generateNative(JNIEnv *env, jobject, jstring mod
         return env->NewStringUTF("Не удалось загрузить локальную модель ИИ.");
     }
 
-    const std::string prompt =
-        "<|im_start|>system\nТы голосовая помощница ALICE BUDS. Общайся по-русски естественно, спокойно и дружелюбно. "
-        "Поддерживай свободный разговор, учитывай предыдущие реплики в истории, отвечай на уточнения и задавай уместные встречные вопросы. "
-        "Не ограничивайся командами. Обычно отвечай коротко и по делу, голосовыми фразами по 2–5 предложений. Не повторяй вопрос пользователя и не растягивай ответ без необходимости. "
-        "Если не знаешь ответ, честно скажи об этом. Не утверждай, что выполнил действие на телефоне, если этого не было. "
-        "Не выдумывай факты и текущую информацию.<|im_end|>\n"
-        + user_question
-        + "<|im_start|>assistant\n";
+    const std::string prompt = user_question;
+    if (prompt.empty()) return env->NewStringUTF("Пустой запрос.");
 
     const llama_vocab *vocab = llama_model_get_vocab(g_model);
     std::vector<llama_token> tokens(prompt.size() + 64);
