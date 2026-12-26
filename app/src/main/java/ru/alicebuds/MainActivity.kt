@@ -328,7 +328,6 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
-                                    }
                                 }
                         }
                             }
