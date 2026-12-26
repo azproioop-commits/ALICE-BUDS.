@@ -376,12 +376,22 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 speak("Ставлю музыку на паузу")
             }
             command.startsWith("включи песню ") || command.startsWith("включи трек ") ||
-                command.startsWith("поставь песню ") || command.startsWith("поставь трек ") ||
-                command.startsWith("найди песню ") || command.startsWith("найди трек ") ||
+                command.startsWith("включи композицию ") || command.startsWith("поставь песню ") ||
+                command.startsWith("поставь трек ") || command.startsWith("поставь мне песню ") ||
+                command.startsWith("воспроизведи песню ") || command.startsWith("найди песню ") ||
+                command.startsWith("найди трек ") || command.startsWith("поищи песню ") ||
+                command.startsWith("найди в яндекс музыке ") ||
+                command.startsWith("включи в яндекс музыке ") ||
                 command.startsWith("включи ") && (command.contains(" — ") || command.contains(" - ")) -> {
-                val query = command.removePrefix("включи песню ").removePrefix("включи трек ")
-                    .removePrefix("поставь песню ").removePrefix("поставь трек ")
-                    .removePrefix("найди песню ").removePrefix("найди трек ").trim()
+                val prefixes = listOf(
+                    "найди в яндекс музыке ", "включи в яндекс музыке ",
+                    "воспроизведи песню ", "поставь мне песню ",
+                    "включи композицию ", "включи песню ", "включи трек ",
+                    "поставь песню ", "поставь трек ", "найди песню ",
+                    "найди трек ", "поищи песню ", "включи "
+                )
+                val query = prefixes.firstOrNull { command.startsWith(it) }
+                    ?.let { command.removePrefix(it).trim() } ?: command.trim()
                 if (query.isNotBlank()) playYandexTrack(query) else speak("Назови исполнителя и песню")
             }
             command.startsWith("включи ") && !listOf("включи музыку", "включи яндекс музыку", "включи мою музыку", "включи плейлист", "включи радио", "включи звук").any { command.startsWith(it) } -> {
