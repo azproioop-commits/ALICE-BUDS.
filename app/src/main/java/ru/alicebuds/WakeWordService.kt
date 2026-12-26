@@ -49,6 +49,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var lastRecordedTrack = ""
     @Volatile private var waitingForMusicOfferAnswer = false
     @Volatile private var musicOfferDeadline = 0L
+    @Volatile private var currentUiState = "off"
     private var worker: Thread? = null
     private var audioRecord: AudioRecord? = null
     private var model: Model? = null
@@ -110,6 +111,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             audioRecord = record
             if (record.state != AudioRecord.STATE_INITIALIZED) throw IllegalStateException("Не удалось открыть микрофон")
             record.startRecording()
+            publishAssistantState("listening")
             updateNotification("Готов. Скажи «Алиса» или короткую команду.")
             val buffer = ShortArray(bufferSize)
             val utteranceAudio = ByteArrayOutputStream()
@@ -130,7 +132,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     val phrase = JSONObject(rec.result).optString("text").lowercase(Locale("ru")).trim()
                     val phraseAudio = utteranceAudio.toByteArray()
                     utteranceAudio.reset()
-                    handleRecognized(phrase, phraseAudio)
+                    if (phrase.isNotBlank()) {
+                        publishAssistantState("hearing")
+                        handleRecognized(phrase, phraseAudio)
+                        thread(name = "AliceListeningState") {
+                            Thread.sleep(700)
+                            if (currentUiState == "hearing" && running) publishAssistantState("listening")
+                        }
+                    }
                 }
                 if (waitingForCommand && SystemClock.elapsedRealtime() > commandDeadline) {
                     waitingForCommand = false
@@ -144,6 +153,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             record.stop()
             record.release()
         } catch (e: Exception) {
+            publishAssistantState("error")
             updateNotification("Ошибка: ${e.message ?: "не удалось запустить микрофон"}")
             running = false
             stopSelf()
@@ -1085,6 +1095,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun speak(text: String) {
+        publishAssistantState("speaking")
         val engine = tts
         if (engine == null || !ttsReady) {
             synchronized(speechLock) { pendingSpeech = text }
@@ -1157,11 +1168,20 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             engine?.setSpeechRate(PersonalAssistantFeatures.speechRate(this, mode))
             engine?.setPitch(PersonalAssistantFeatures.speechPitch(this, mode))
             tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
-                override fun onDone(utteranceId: String?) { releaseSpeechAudioFocus(utteranceId) }
+                override fun onStart(utteranceId: String?) { publishAssistantState("speaking") }
+                override fun onDone(utteranceId: String?) {
+                    releaseSpeechAudioFocus(utteranceId)
+                    if (running) publishAssistantState("listening")
+                }
                 @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) { releaseSpeechAudioFocus(utteranceId) }
-                override fun onStop(utteranceId: String?, interrupted: Boolean) { releaseSpeechAudioFocus(utteranceId) }
+                override fun onError(utteranceId: String?) {
+                    releaseSpeechAudioFocus(utteranceId)
+                    if (running) publishAssistantState("listening")
+                }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    releaseSpeechAudioFocus(utteranceId)
+                    if (running) publishAssistantState("listening")
+                }
             })
             val queued = synchronized(speechLock) { pendingSpeech.also { pendingSpeech = null } }
             updateNotification("Голосовой ответ готов")
@@ -1213,7 +1233,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         try { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message)) } catch (_: Exception) {}
     }
 
+    private fun publishAssistantState(state: String) {
+        currentUiState = state
+        getSharedPreferences(STATE_PREFS, MODE_PRIVATE).edit().putString(STATE_KEY, state).apply()
+    }
+
     override fun onDestroy() {
+        publishAssistantState("off")
         running = false
         try { audioRecord?.stop() } catch (_: Exception) {}
         worker?.interrupt()
@@ -1230,6 +1256,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         const val ACTION_STOP = "ru.alicebuds.STOP"
         const val ACTION_QUICK_COMMAND = "ru.alicebuds.QUICK_COMMAND"
         const val EXTRA_COMMAND = "ru.alicebuds.EXTRA_COMMAND"
+        const val STATE_PREFS = "alice_assistant_ui"
+        const val STATE_KEY = "assistant_state"
         private const val CHANNEL_ID = "alice_buds_voice"
         private const val NOTIFICATION_ID = 412
         private val QUICK_COMMANDS = setOf("стоп", "пауза", "продолжи", "дальше", "назад", "громче", "тише")
