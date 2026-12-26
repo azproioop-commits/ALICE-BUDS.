@@ -15,12 +15,17 @@ object LocalAiBridge {
     private val nativeLoaded: Boolean = try { System.loadLibrary("alice_llama"); true } catch (_: UnsatisfiedLinkError) { false } catch (_: SecurityException) { false }
     external fun generateNative(modelPath: String, prompt: String): String
     private val conversation = mutableListOf<Pair<String, String>>()
+
     fun modelFile(context: Context): File = File(context.filesDir, MODEL_NAME)
-    fun isModelReady(context: Context): Boolean = nativeLoaded && modelFile(context).let { it.exists() && it.length() > MIN_MODEL_SIZE }
+    fun isModelReady(context: Context): Boolean =
+        nativeLoaded && modelFile(context).let { it.exists() && it.length() > MIN_MODEL_SIZE }
 
     suspend fun downloadModel(context: Context, onProgress: (Long, Long) -> Unit) = withContext(Dispatchers.IO) {
         val target = modelFile(context)
-        if (isModelReady(context)) { onProgress(modelFile(context).length(), modelFile(context).length()); return@withContext }
+        if (isModelReady(context)) {
+            onProgress(target.length(), target.length())
+            return@withContext
+        }
         val temp = File(context.filesDir, "$MODEL_NAME.part")
         val existing = temp.length()
         val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
@@ -64,9 +69,8 @@ object LocalAiBridge {
             if (target.exists() && !target.delete()) error("Не удалось заменить старый файл модели")
             if (!temp.renameTo(target)) error("Не удалось сохранить модель")
             File(context.filesDir, "qwen2.5-0.5b-instruct-q4_k_m.gguf").delete()
-            onProgress(temp.length(), temp.length())
+            onProgress(target.length(), target.length())
         } finally {
-            // Временный файл намеренно сохраняется при любой ошибке для докачки.
             connection.disconnect()
         }
     }
@@ -76,16 +80,27 @@ object LocalAiBridge {
         val file = modelFile(context)
         check(nativeLoaded) { "Локальный ИИ недоступен на этой сборке." }
         check(isModelReady(context)) { "Сначала скачай локальную модель ИИ в приложении." }
-        val history = conversation.takeLast(6).joinToString("") { (user, assistant) ->
-            "<|im_start|>user\n$user<|im_end|>\n<|im_start|>assistant\n$assistant<|im_end|>\n"
+        val cleanQuestion = question.trim().take(700)
+        check(cleanQuestion.isNotBlank()) { "Я не расслышала вопрос. Повтори, пожалуйста." }
+
+        // Keep a short recent history so the prompt always fits the phone's 2048-token context.
+        val history = conversation.takeLast(3).joinToString("") { (user, assistant) ->
+            "<|im_start|>user\n${user.take(500)}<|im_end|>\n" +
+                "<|im_start|>assistant\n${assistant.take(700)}<|im_end|>\n"
         }
-        val prompt = history + "<|im_start|>user\n${question.take(900)}<|im_end|>\n"
-        val answer = generateNative(file.absolutePath, prompt).replace(Regex("<\\|im_end\\|>|<\\|im_start\\|>"), "").trim()
+        val prompt = history + "<|im_start|>user\n$cleanQuestion<|im_end|>\n"
+        val answer = generateNative(file.absolutePath, prompt)
+            .replace(Regex("<\\|im_end\\|>|<\\|im_start\\|>"), "")
+            .trim()
         if (answer.isNotBlank()) {
-            conversation.add(question.take(900) to answer.take(1800))
-            while (conversation.size > 6) conversation.removeAt(0)
+            conversation.add(cleanQuestion to answer.take(1000))
+            while (conversation.size > 3) conversation.removeAt(0)
         }
         return answer
     }
-    @Synchronized fun clearConversation() { conversation.clear() }
+
+    @Synchronized
+    fun clearConversation() {
+        conversation.clear()
+    }
 }
