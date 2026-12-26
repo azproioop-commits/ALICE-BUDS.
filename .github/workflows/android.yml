@@ -27,6 +27,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
+          cache-disabled: true
       - name: Bundle Russian Vosk language model into APK
         run: |
           mkdir -p app/src/main/assets
@@ -40,6 +41,7 @@ jobs:
           name: ALICE-BUDS-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 1
       - name: Publish APK release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
