@@ -57,6 +57,30 @@ private val GlassWhite = Color(0xFF172229)
 private val GlassBorder = Color(0xFF263840)
 private val Violet = Color(0xFF55D6C2)
 
+@Composable
+private fun SettingsItem(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(17.dp),
+        color = Color(0xFF152229),
+        border = BorderStroke(1.dp, Color(0xFF263840))
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF1D3937), modifier = Modifier.size(40.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = Color(0xFF75DCCB), modifier = Modifier.size(20.dp))
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(subtitle, color = Color(0xFF91A2A8), fontSize = 11.sp)
+            }
+            Text("›", color = Color(0xFF82949A), fontSize = 22.sp)
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
     private var assistantEnabled by mutableStateOf(false)
@@ -137,76 +161,83 @@ class MainActivity : ComponentActivity() {
                     }
 
                     Column(
-                        Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 22.dp).padding(bottom = 112.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                        Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 22.dp).padding(bottom = 104.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("Твой умный помощник", color = Color(0xFFCFC3E8), fontSize = 14.sp)
-                        Text("в наушниках ♡", color = Color(0xFFCFC3E8), fontSize = 12.sp)
-                        Spacer(Modifier.height(5.dp))
-                        Spacer(Modifier.height(2.dp))
-                        Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF1B2A30).copy(alpha = 0.94f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))) {
-                            Text(if (assistantEnabled) "Привет! Я слушаю тебя ♡" else "Привет! Чем займёмся?", Modifier.padding(horizontal = 23.dp, vertical = 12.dp), color = Color.White, fontSize = 14.sp)
-                        }
-                        Spacer(Modifier.height(9.dp))
-                        Text(if (assistantEnabled) "Скажи «Алиса»" else "Нажми на микрофон, чтобы начать", color = Color(0xFFD4C8F1), fontSize = 13.sp)
-                        Spacer(Modifier.height(12.dp))
-                        Surface(modifier = Modifier.size(62.dp).clickable { toggleAssistant() }, shape = CircleShape, color = Color(0xFF55D6C2), border = BorderStroke(1.dp, Color(0xFF071311)), shadowElevation = 16.dp) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Mic, contentDescription = "Включить Алису", tint = Color.White, modifier = Modifier.size(29.dp))
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            listOf(8.dp, 15.dp, 25.dp, 15.dp, 8.dp).forEach { height ->
-                                Box(
-                                    Modifier.width(4.dp).height(height)
-                                        .clip(CircleShape)
-                                        .background(if (assistantEnabled) Color(0xFFE0B5FF) else Color(0xFF9854FF))
-                                )
+                        Surface(
+                            shape = RoundedCornerShape(30.dp),
+                            color = Color(0xFF142329),
+                            border = BorderStroke(1.dp, Color(0xFF29434A)),
+                            shadowElevation = 12.dp
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Surface(shape = RoundedCornerShape(50.dp), color = Color(0xFF1D3937)) {
+                                    Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Box(Modifier.size(7.dp).clip(CircleShape).background(if (assistantEnabled) Color(0xFF55D6C2) else Color(0xFF84949A)))
+                                        Text(if (assistantEnabled) "ПОМОЩНИК АКТИВЕН" else "ГОТОВА К РАБОТЕ", color = Color(0xFF9DE9DC), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                                    }
+                                }
+                                Text("ALICE", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                                Text("Твой голосовой помощник", color = Color(0xFFB7C7CC), fontSize = 14.sp)
+                                Spacer(Modifier.height(4.dp))
+                                Surface(
+                                    modifier = Modifier.size(112.dp).clickable { toggleAssistant() },
+                                    shape = CircleShape,
+                                    color = Color(0xFF55D6C2),
+                                    border = BorderStroke(7.dp, Color(0xFF28534F)),
+                                    shadowElevation = 8.dp
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(if (assistantEnabled) Icons.Rounded.MicOff else Icons.Rounded.Mic, contentDescription = "Включить или выключить Алису", tint = Color(0xFF08211F), modifier = Modifier.size(42.dp))
+                                    }
+                                }
+                                Text(if (assistantEnabled) "Скажи «Алиса» — я слушаю" else "Нажми, чтобы начать разговор", color = Color(0xFFD4E0E2), fontSize = 13.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    listOf(9.dp, 16.dp, 24.dp, 16.dp, 9.dp).forEach { bar ->
+                                        Box(Modifier.width(4.dp).height(bar).clip(CircleShape).background(if (assistantEnabled) Color(0xFF55D6C2) else Color(0xFF9B83C9)))
+                                    }
+                                }
                             }
                         }
                         if (update != null) {
-                            Spacer(Modifier.height(10.dp))
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                TextButton(
-                                    enabled = !updateDownloading,
-                                    onClick = {
-                                        val available = update ?: return@TextButton
-                                        if (!UpdateChecker.canInstallPackages(this@MainActivity)) {
-                                            UpdateChecker.openInstallPermissionSettings(this@MainActivity)
-                                            Toast.makeText(this@MainActivity, "Разреши установку неизвестных приложений для ALICE BUDS, затем нажми «Обновить» ещё раз", Toast.LENGTH_LONG).show()
-                                        } else {
-                                            updateDownloading = true
-                                            updateProgress = 0f
-                                            CoroutineScope(Dispatchers.Main).launch {
-                                                try {
-                                                    val apk = UpdateChecker.download(this@MainActivity, available) { downloaded, total ->
-                                                        if (total > 0L) updateProgress = downloaded.toFloat() / total.toFloat()
+                            Spacer(Modifier.height(12.dp))
+                            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF172229), border = BorderStroke(1.dp, GlassBorder)) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    TextButton(
+                                        enabled = !updateDownloading,
+                                        onClick = {
+                                            val available = update ?: return@TextButton
+                                            if (!UpdateChecker.canInstallPackages(this@MainActivity)) {
+                                                UpdateChecker.openInstallPermissionSettings(this@MainActivity)
+                                                Toast.makeText(this@MainActivity, "Разреши установку неизвестных приложений для ALICE BUDS, затем нажми «Обновить» ещё раз", Toast.LENGTH_LONG).show()
+                                            } else {
+                                                updateDownloading = true
+                                                updateProgress = 0f
+                                                CoroutineScope(Dispatchers.Main).launch {
+                                                    try {
+                                                        val apk = UpdateChecker.download(this@MainActivity, available) { downloaded, total ->
+                                                            if (total > 0L) updateProgress = downloaded.toFloat() / total.toFloat()
+                                                        }
+                                                        UpdateChecker.install(this@MainActivity, apk)
+                                                    } catch (error: Exception) {
+                                                        Toast.makeText(this@MainActivity, "Ошибка обновления: ${error.message ?: "не удалось скачать APK"}", Toast.LENGTH_LONG).show()
+                                                    } finally {
+                                                        updateDownloading = false
                                                     }
-                                                    UpdateChecker.install(this@MainActivity, apk)
-                                                } catch (error: Exception) {
-                                                    Toast.makeText(this@MainActivity, "Ошибка обновления: ${error.message ?: "не удалось скачать APK"}", Toast.LENGTH_LONG).show()
-                                                } finally {
-                                                    updateDownloading = false
                                                 }
                                             }
                                         }
+                                    ) {
+                                        Text(if (updateDownloading) "Скачиваю обновление… ${(updateProgress * 100).toInt()}%" else "Доступно обновление ${update?.version}", color = Color(0xFF9DE9DC), fontSize = 12.sp)
                                     }
-                                ) {
-                                    Text(
-                                        if (updateDownloading) "Скачиваю обновление… ${(updateProgress * 100).toInt()}%"
-                                        else "Обновить до ${update?.version}",
-                                        color = Color(0xFFD8C9FF),
-                                        fontSize = 12.sp
-                                    )
-                                }
-                                if (updateDownloading) {
-                                    LinearProgressIndicator(progress = updateProgress, modifier = Modifier.fillMaxWidth(0.55f))
+                                    if (updateDownloading) LinearProgressIndicator(progress = updateProgress, modifier = Modifier.fillMaxWidth(0.7f))
                                 }
                             }
                         }
-
                     }
 
                     if (selectedTab != "Главная") {
@@ -247,39 +278,56 @@ class MainActivity : ComponentActivity() {
                                         TextButton(onClick = { cells = List(9) { "" }; xTurn = true }) { Text("Новая игра", color = Color(0xFFD8B6FF)) }
                                     }
                                     "Ещё" -> {
-                                        Text("Настройки помощника и функции ALICE BUDS", color = Color(0xFFCFC3E8), fontSize = 14.sp)
-                                        listOf("Профиль голоса", "Память", "Напоминания", "Режимы поведения", "Диагностика", "Настройки").forEach { page ->
-                                            Surface(modifier = Modifier.fillMaxWidth().clickable { featurePage = page }, shape = RoundedCornerShape(18.dp), color = Color(0xFF39245F), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))) {
-                                                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Text(page, modifier = Modifier.weight(1f), color = Color.White, fontSize = 15.sp); Text("›", color = Color(0xFFD8B6FF), fontSize = 24.sp) }
-                                            }
-                                        }
-                                        listOf("Назначить помощником Android" to { requestAssistantRole() }).forEach { (label, action) ->
-                                            Surface(
-                                                modifier = Modifier.fillMaxWidth().clickable { action() },
-                                                shape = RoundedCornerShape(18.dp),
-                                                color = Color(0xFF39245F),
-                                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
-                                            ) {
-                                                Text(label, modifier = Modifier.padding(16.dp), color = Color.White, fontSize = 15.sp)
-                                            }
-                                        }
+                                        Text("Настройки", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                        Text("Управляй тем, как работает ALICE", color = Color(0xFF9EADB3), fontSize = 13.sp)
                                         if (!localAiReady) {
-                                            Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF172229), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f))) {
+                                            Surface(shape = RoundedCornerShape(22.dp), color = Color(0xFF17272D), border = BorderStroke(1.dp, Color(0xFF31504F))) {
                                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                                    Text("ЛОКАЛЬНЫЙ ИИ", color = Color.White, fontWeight = FontWeight.Bold)
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Icon(Icons.Rounded.Headphones, contentDescription = null, tint = Color(0xFF55D6C2), modifier = Modifier.size(22.dp))
+                                                        Spacer(Modifier.width(9.dp))
+                                                        Column(Modifier.weight(1f)) {
+                                                            Text("Локальный интеллект", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                                            Text(if (modelDownloadActive) "Загрузка модели" else "Модель ещё не установлена", color = Color(0xFF9EADB3), fontSize = 12.sp)
+                                                        }
+                                                        Text(if (modelDownloadActive) "…" else "НЕ ГОТОВ", color = Color(0xFFE5C48B), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                                    }
                                                     if (modelDownloadActive) {
                                                         val progress = if (modelTotal > 0L) (modelDownloaded.toFloat() / modelTotal.toFloat()).coerceIn(0f, 1f) else 0f
-                                                        Text("Скачано ${modelDownloaded / 1_000_000L} из ${if (modelTotal > 0L) modelTotal / 1_000_000L else 0} МБ", color = Color(0xFFD7C9F0))
+                                                        Text("${modelDownloaded / 1_000_000L} / ${if (modelTotal > 0L) modelTotal / 1_000_000L else 0} МБ", color = Color(0xFFB9C8CC), fontSize = 12.sp)
                                                         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = Violet)
                                                     } else {
-                                                        Text("Модель скачивается один раз и остаётся на телефоне.", color = Color(0xFFCFC3E8), fontSize = 13.sp)
+                                                        Text("Скачивается один раз и остаётся на телефоне.", color = Color(0xFFB9C8CC), fontSize = 12.sp)
                                                         Button(onClick = {
                                                             ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, ModelDownloadService::class.java).setAction(ModelDownloadService.ACTION_START))
-                                                        }, modifier = Modifier.fillMaxWidth()) { Text(if (modelDownloaded > 0L) "Продолжить загрузку" else "Скачать локальный ИИ") }
+                                                        }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF55D6C2), contentColor = Color(0xFF09211F))) {
+                                                            Text(if (modelDownloaded > 0L) "Продолжить загрузку" else "Скачать модель")
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
+                                        Text("ПЕРСОНАЛИЗАЦИЯ", color = Color(0xFF71848B), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            SettingsItem("Профиль голоса", "Настройка голосового профиля", Icons.Rounded.Headphones) { featurePage = "Профиль голоса" }
+                                            SettingsItem("Память", "Сохранённые факты и события", Icons.Rounded.AccessTime) { featurePage = "Память" }
+                                            SettingsItem("Напоминания", "Твои задачи и уведомления", Icons.Rounded.AccessTime) { featurePage = "Напоминания" }
+                                            SettingsItem("Режимы поведения", "Работа, отдых, ночь и другие", Icons.Rounded.GridView) { featurePage = "Режимы поведения" }
+                                        }
+                                        Text("СИСТЕМА", color = Color(0xFF71848B), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            SettingsItem("Диагностика", "Проверка разрешений и служб", Icons.Rounded.Settings) { featurePage = "Диагностика" }
+                                            SettingsItem("Настройки", "Уведомления и доступы Android", Icons.Rounded.Settings) { featurePage = "Настройки" }
+                                        }
+                                        Surface(Modifier.fillMaxWidth().clickable { requestAssistantRole() }, shape = RoundedCornerShape(17.dp), color = Color(0xFF17272D), border = BorderStroke(1.dp, Color(0xFF29434A))) {
+                                            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Rounded.Mic, contentDescription = null, tint = Color(0xFF55D6C2), modifier = Modifier.size(21.dp))
+                                                Spacer(Modifier.width(12.dp))
+                                                Text("Назначить помощником Android", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                                Text("›", color = Color(0xFF9EADB3), fontSize = 22.sp)
+                                            }
+                                        }
+                                    }
                                     }
                                 }
                         }
