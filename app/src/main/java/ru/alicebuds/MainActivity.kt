@@ -147,11 +147,7 @@ class MainActivity : ComponentActivity() {
                         Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 20.dp, top = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("ALICE BUDS", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                            Text("Твой умный помощник", color = Color(0xFFCFC3E8), fontSize = 12.sp)
-                            Text("в наушниках ♡", color = Color(0xFFCFC3E8), fontSize = 11.sp)
-                        }
+                        Spacer(Modifier.width(1.dp))
                         Spacer(Modifier.weight(1f))
                         Surface(modifier = Modifier.size(46.dp).clickable { selectedTab = "Ещё"; featurePage = "Настройки" }, shape = CircleShape, color = GlassWhite, border = BorderStroke(1.dp, GlassBorder)) {
     Box(contentAlignment = Alignment.Center) {
@@ -171,19 +167,10 @@ class MainActivity : ComponentActivity() {
                             shadowElevation = 12.dp
                         ) {
                             Column(
-                                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+                                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 30.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                                verticalArrangement = Arrangement.spacedBy(18.dp)
                             ) {
-                                Surface(shape = RoundedCornerShape(50.dp), color = Color(0xFF1D3937)) {
-                                    Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        Box(Modifier.size(7.dp).clip(CircleShape).background(if (assistantEnabled) Color(0xFF55D6C2) else Color(0xFF84949A)))
-                                        Text(if (assistantEnabled) "ПОМОЩНИК АКТИВЕН" else "ГОТОВА К РАБОТЕ", color = Color(0xFF9DE9DC), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                                    }
-                                }
-                                Text("ALICE", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                                Text("Твой голосовой помощник", color = Color(0xFFB7C7CC), fontSize = 14.sp)
-                                Spacer(Modifier.height(4.dp))
                                 Surface(
                                     modifier = Modifier.size(112.dp).clickable { toggleAssistant() },
                                     shape = CircleShape,
@@ -195,47 +182,39 @@ class MainActivity : ComponentActivity() {
                                         Icon(if (assistantEnabled) Icons.Rounded.MicOff else Icons.Rounded.Mic, contentDescription = "Включить или выключить Алису", tint = Color(0xFF08211F), modifier = Modifier.size(42.dp))
                                     }
                                 }
-                                Text(if (assistantEnabled) "Скажи «Алиса» — я слушаю" else "Нажми, чтобы начать разговор", color = Color(0xFFD4E0E2), fontSize = 13.sp)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    listOf(9.dp, 16.dp, 24.dp, 16.dp, 9.dp).forEach { bar ->
-                                        Box(Modifier.width(4.dp).height(bar).clip(CircleShape).background(if (assistantEnabled) Color(0xFF55D6C2) else Color(0xFF9B83C9)))
-                                    }
+                                if (assistantEnabled) {
+                                    Text("Слушаю…", color = Color(0xFF9DE9DC), fontSize = 15.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }
                         if (update != null) {
-                            Spacer(Modifier.height(12.dp))
-                            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF172229), border = BorderStroke(1.dp, GlassBorder)) {
-                                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    TextButton(
-                                        enabled = !updateDownloading,
-                                        onClick = {
-                                            val available = update ?: return@TextButton
-                                            if (!UpdateChecker.canInstallPackages(this@MainActivity)) {
-                                                UpdateChecker.openInstallPermissionSettings(this@MainActivity)
-                                                Toast.makeText(this@MainActivity, "Разреши установку неизвестных приложений для ALICE BUDS, затем нажми «Обновить» ещё раз", Toast.LENGTH_LONG).show()
-                                            } else {
-                                                updateDownloading = true
-                                                updateProgress = 0f
-                                                CoroutineScope(Dispatchers.Main).launch {
-                                                    try {
-                                                        val apk = UpdateChecker.download(this@MainActivity, available) { downloaded, total ->
-                                                            if (total > 0L) updateProgress = downloaded.toFloat() / total.toFloat()
-                                                        }
-                                                        UpdateChecker.install(this@MainActivity, apk)
-                                                    } catch (error: Exception) {
-                                                        Toast.makeText(this@MainActivity, "Ошибка обновления: ${error.message ?: "не удалось скачать APK"}", Toast.LENGTH_LONG).show()
-                                                    } finally {
-                                                        updateDownloading = false
-                                                    }
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(
+                                enabled = !updateDownloading,
+                                onClick = {
+                                    val available = update ?: return@TextButton
+                                    if (!UpdateChecker.canInstallPackages(this@MainActivity)) {
+                                        UpdateChecker.openInstallPermissionSettings(this@MainActivity)
+                                        Toast.makeText(this@MainActivity, "Разреши установку неизвестных приложений для ALICE BUDS, затем нажми «Обновить» ещё раз", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        updateDownloading = true
+                                        updateProgress = 0f
+                                        CoroutineScope(Dispatchers.Main).launch {
+                                            try {
+                                                val apk = UpdateChecker.download(this@MainActivity, available) { downloaded, total ->
+                                                    if (total > 0L) updateProgress = downloaded.toFloat() / total.toFloat()
                                                 }
+                                                UpdateChecker.install(this@MainActivity, apk)
+                                            } catch (error: Exception) {
+                                                Toast.makeText(this@MainActivity, "Ошибка обновления: ${error.message ?: "не удалось скачать APK"}", Toast.LENGTH_LONG).show()
+                                            } finally {
+                                                updateDownloading = false
                                             }
                                         }
-                                    ) {
-                                        Text(if (updateDownloading) "Скачиваю обновление… ${(updateProgress * 100).toInt()}%" else "Доступно обновление ${update?.version}", color = Color(0xFF9DE9DC), fontSize = 12.sp)
                                     }
-                                    if (updateDownloading) LinearProgressIndicator(progress = updateProgress, modifier = Modifier.fillMaxWidth(0.7f))
                                 }
+                            ) {
+                                Text(if (updateDownloading) "Скачиваю… ${(updateProgress * 100).toInt()}%" else "Обновить приложение", color = Color(0xFF9DE9DC), fontSize = 12.sp)
                             }
                         }
                     }
