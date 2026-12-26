@@ -438,18 +438,23 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             command.contains("будильник") -> openIntent(Intent(android.provider.AlarmClock.ACTION_SET_ALARM), "Не получилось открыть будильник")
             command.contains("настройки") -> openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Не получилось открыть настройки")
             command.contains("блютуз") || command.contains("bluetooth") -> openIntent(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS), "Не получилось открыть Bluetooth")
-            command.startsWith("позвони ") || command.startsWith("набери ") || command.startsWith("позвони мне ") -> {
-                val requested = command.removePrefix("позвони мне ").removePrefix("позвони ").removePrefix("набери ").trim()
+            listOf("позвони ", "позвони мне ", "набери ", "наберёшь ", "наберешь ",
+                "сделай звонок ", "позвони контакту ", "позвони на номер ").any { command.startsWith(it) } -> {
+                val requested = command
+                    .removePrefix("позвони мне ").removePrefix("позвони контакту ")
+                    .removePrefix("позвони на номер ").removePrefix("сделай звонок ")
+                    .removePrefix("позвони ").removePrefix("наберёшь ").removePrefix("наберешь ")
+                    .removePrefix("набери ").trim()
+                    .removePrefix("контакту ").trim()
                 val number = requested.replace(Regex("[^+0-9]"), "")
                 if (number.length >= 5) {
                     if (checkSelfPermission(android.Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+                        speak("Звоню")
                         openIntent(Intent(Intent.ACTION_CALL, Uri.parse("tel:$number")), "Не получилось начать вызов")
                     } else speak("Разреши ALICE BUDS совершать звонки в настройках разрешений")
                 } else if (requested.isNotBlank()) {
                     callContactByName(requested)
-                } else {
-                    speak("Назови имя контакта или номер телефона")
-                }
+                } else speak("Кому позвонить? Назови имя контакта")
             }
             command.startsWith("отправь сообщение ") || command.startsWith("напиши смс ") -> {
                 val payload = command.substringAfter("сообщение ").ifBlank { command.substringAfter("смс ") }
@@ -951,60 +956,90 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     private fun callContactByName(requestedName: String) {
         if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            speak("Разреши доступ к контактам в приложении ALICE BUDS")
+            speak("Мне нужен доступ к контактам. Разреши его для ALICE BUDS в настройках приложений")
             return
         }
         try {
-            val rawWanted = requestedName.lowercase(Locale("ru"))
-                .replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
+            fun normalize(value: String): String = value.lowercase(Locale("ru"))
+                .replace("ё", "е")
+                .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+                .trim()
+                .replace(Regex("\\s+"), " ")
+
+            val rawWanted = normalize(requestedName)
             val wanted = when (rawWanted) {
-                "маме" -> "мама"
-                "папе" -> "папа"
+                "маме", "мам", "мамочке" -> "мама"
+                "папе", "пап", "папочке" -> "папа"
                 "бабушке" -> "бабушка"
                 "дедушке" -> "дедушка"
                 "брату" -> "брат"
                 "сестре" -> "сестра"
                 else -> rawWanted
             }
+            if (wanted.isBlank()) {
+                speak("Не расслышала имя. Скажи, кому позвонить")
+                return
+            }
+
+            val matches = linkedMapOf<String, Pair<String, Int>>()
             val cursor = contentResolver.query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
-                null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                ),
+                null, null,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
             )
-            var foundName: String? = null
-            var foundNumber: String? = null
             cursor?.use {
                 while (it.moveToNext()) {
                     val display = it.getString(0) ?: continue
-                    val normalized = display.lowercase(Locale("ru"))
-                        .replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
-                    if (normalized == wanted || normalized.contains(wanted) || wanted.contains(normalized)) {
-                        if (foundNumber == null) {
-                            foundName = display
-                            foundNumber = it.getString(1)
-                        } else if (foundNumber != it.getString(1)) {
-                            speak("Нашла несколько контактов с таким именем. Уточни фамилию")
-                            return
+                    val rawNumber = it.getString(1) ?: continue
+                    val normalized = normalize(display)
+                    val nameTokens = normalized.split(" ").filter { token -> token.isNotBlank() }
+                    val queryTokens = wanted.split(" ").filter { token -> token.isNotBlank() }
+                    val score = when {
+                        normalized == wanted -> 100
+                        normalized.startsWith("$wanted ") -> 90
+                        nameTokens.size >= queryTokens.size && queryTokens.all { q -> nameTokens.any { it == q } } -> 80
+                        normalized.contains(" $wanted ") || normalized.endsWith(" $wanted") -> 70
+                        else -> 0
+                    }
+                    if (score > 0) {
+                        val dialable = rawNumber.replace(Regex("[^+0-9]"), "")
+                        if (dialable.isNotBlank()) {
+                            val previous = matches[dialable]
+                            if (previous == null || score > previous.second) {
+                                matches[dialable] = display to score
+                            }
                         }
                     }
                 }
             }
-            val number = foundNumber
-            if (number.isNullOrBlank()) {
-                speak("Не нашла контакт $requestedName в телефонной книге")
+
+            if (matches.isEmpty()) {
+                speak("Не нашла контакт $requestedName. Попробуй назвать имя и фамилию или скажи номер")
                 return
             }
+            val bestScore = matches.values.maxOf { it.second }
+            val best = matches.filterValues { it.second == bestScore }
+            if (best.size > 1) {
+                val names = best.values.map { it.first }.distinct().take(3)
+                speak("Нашла несколько подходящих контактов: ${names.joinToString(", ")}. Назови имя и фамилию")
+                return
+            }
+
+            val (number, person) = best.entries.first()
             if (checkSelfPermission(android.Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
-                speak("Разреши ALICE BUDS совершать звонки в настройках разрешений")
+                speak("Для звонка разреши ALICE BUDS совершать звонки в настройках разрешений")
                 return
             }
-            speak("Звоню контакту ${foundName}")
-            val dialable = number.replace(Regex("[^+0-9]"), "")
-            openIntent(Intent(Intent.ACTION_CALL, Uri.parse("tel:$dialable")), "Не получилось начать вызов")
+            speak("Звоню: $person")
+            openIntent(Intent(Intent.ACTION_CALL, Uri.parse("tel:$number")), "Не получилось начать вызов")
         } catch (_: SecurityException) {
-            speak("Нет разрешения на чтение контактов")
+            speak("Нет доступа к контактам. Проверь разрешение ALICE BUDS")
         } catch (_: Exception) {
-            speak("Не получилось найти контакт")
+            speak("Не получилось найти контакт. Попробуй назвать его полное имя")
         }
     }
 
