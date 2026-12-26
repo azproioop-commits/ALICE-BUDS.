@@ -108,7 +108,8 @@ ${question.take(900)}<|im_end|>
      * Converts varied natural Russian phrasing into a small, allow-listed action.
      * The model can suggest an intent, but only this app's explicit handlers execute it.
      */
-    @Synchronized\n    fun interpretCommand(context: Context, command: String): CommandIntent {
+    @Synchronized
+    fun interpretCommand(context: Context, command: String): CommandIntent {
         val file = modelFile(context)
         check(nativeLoaded && isModelReady(context)) { "Локальная модель не установлена." }
         val prompt = """<|im_start|>system
