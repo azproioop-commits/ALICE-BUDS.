@@ -209,6 +209,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Color(0xFF090713), surface = Color(0xFF211A35))) {
                 var showCommands by remember { mutableStateOf(false) }
+                var showQuickCommands by remember { mutableStateOf(true) }
+                val quickCommands = remember {
+                    listOf(
+                        Triple("Моя волна", Icons.Rounded.MusicNote, "включи мою волну"),
+                        Triple("Мне нравится", Icons.Rounded.Headphones, "включи мне нравится"),
+                        Triple("Следующий трек", Icons.Rounded.PlayArrow, "следующий трек"),
+                        Triple("Пауза", Icons.Rounded.AccessTime, "поставь на паузу"),
+                        Triple("Который час?", Icons.Rounded.AccessTime, "который час"),
+                        Triple("Открой Telegram", Icons.Rounded.GridView, "открой Telegram")
+                    ).shuffled().take(4)
+                }
                 var selectedTab by remember { mutableStateOf("Главная") }
                 var featurePage by remember { mutableStateOf<String?>(null) }
                 var modelDownloadActive by remember { mutableStateOf(false) }
@@ -272,7 +283,7 @@ class MainActivity : ComponentActivity() {
 
                     if (selectedTab == "Главная") {
                     Column(
-                        Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 22.dp).padding(bottom = 112.dp),
+                        Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 166.dp, bottom = 100.dp, start = 22.dp, end = 22.dp).verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -305,6 +316,33 @@ class MainActivity : ComponentActivity() {
                                         .clip(CircleShape)
                                         .background(if (assistantEnabled) Color(0xFFE0B5FF) else Color(0xFF9854FF))
                                 )
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Быстрые команды", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                if (showQuickCommands) "⌃" else "⌄",
+                                modifier = Modifier.clip(CircleShape).clickable { showQuickCommands = !showQuickCommands }.padding(horizontal = 12.dp, vertical = 4.dp),
+                                color = Color(0xFFD8B6FF),
+                                fontSize = 23.sp
+                            )
+                        }
+                        if (showQuickCommands) {
+                            quickCommands.chunked(2).forEach { commandRow ->
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    commandRow.forEach { (label, icon, command) ->
+                                        GlassCommand(label, icon) { runQuickCommand(command) }
+                                    }
+                                    if (commandRow.size == 1) Spacer(Modifier.weight(1f))
+                                }
                             }
                         }
                         if (update != null) {
